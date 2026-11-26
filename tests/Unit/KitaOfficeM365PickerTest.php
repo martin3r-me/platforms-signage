@@ -140,13 +140,49 @@ class KitaOfficeM365PickerTest extends TestCase
         $this->assertSame('Datei ist nicht herunterladbar.', $result);
     }
 
+    public function test_month_file_names(): void
+    {
+        $nov = new \DateTimeImmutable('2026-11-26');
+        $this->assertTrue(\Platform\Signage\Support\KitaOffice\OfficeFiles::isMonthFile('Speiseplan November 2026.pdf', $nov));
+        $this->assertTrue(\Platform\Signage\Support\KitaOffice\OfficeFiles::isMonthFile('11_november_2026_Kita.DOCX', $nov));
+        $this->assertFalse(\Platform\Signage\Support\KitaOffice\OfficeFiles::isMonthFile('Speiseplan November 2025.pdf', $nov));
+        $this->assertFalse(\Platform\Signage\Support\KitaOffice\OfficeFiles::isMonthFile('Speiseplan Dezember 2026.pdf', $nov));
+        $this->assertFalse(\Platform\Signage\Support\KitaOffice\OfficeFiles::isMonthFile('Speiseplan November 2026.xlsx', $nov));
+        $this->assertTrue(\Platform\Signage\Support\KitaOffice\OfficeFiles::isMonthFile('Speiseplan Maerz 2027.pdf', new \DateTimeImmutable('2027-03-01')));
+    }
+
+    public function test_month_file_is_found_when_pattern_misses(): void
+    {
+        $month = \Platform\Signage\Support\KitaOffice\OfficeFiles::monthName(new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')));
+        $year = date('Y');
+        $this->graph->responses['/drives/b!d1/items/f2'] = ['id' => 'f2', 'folder' => []];
+        $this->graph->responses['/drives/b!d1/items/f2/children'] = ['value' => [
+            ['id' => 'old', 'name' => "Speiseplan $month " . ($year - 1) . '.pdf', 'file' => []],
+            ['id' => 'y', 'name' => $year, 'folder' => []],
+            ['id' => 'misc', 'name' => 'Archiv', 'folder' => []],
+        ]];
+        $this->graph->responses["/drives/b!d1/items/y/children"] = ['value' => [
+            ['id' => 'v1', 'name' => "Speiseplan $month $year.docx", 'file' => [], 'lastModifiedDateTime' => '2026-01-01T00:00:00Z'],
+            ['id' => 'v2', 'name' => "Speiseplan $month $year (neu).pdf", 'file' => [], 'lastModifiedDateTime' => '2026-02-01T00:00:00Z'],
+        ]];
+        $this->graph->responses['/drives/b!d1/items/v2'] = ['id' => 'v2', 'name' => 'x.pdf', 'file' => [], '@microsoft.graph.downloadUrl' => 'https://evil.example.com/x'];
+        $this->graph->fallback = fn (string $path) => str_contains($path, ':/') ? throw new NotFound() : null;
+
+        $result = M365Source::probeMenu($this->user(), 5, ['drive_id' => 'b!d1', 'item_id' => 'f2', 'label' => '', 'kind' => 'folder'], '{JJJJ}/{MM}/Plan.docx');
+
+        // Gefunden wurde die neueste passende Datei im Jahresordner; Archiv wurde nicht durchsucht.
+        $this->assertSame('Datei ist nicht herunterladbar.', $result);
+        $this->assertContains('/drives/b!d1/items/v2', $this->graph->calls);
+        $this->assertNotContains('/drives/b!d1/items/misc/children', $this->graph->calls);
+    }
+
     public function test_probe_reports_missing_month_file_only_for_folders(): void
     {
         $this->graph->responses['/drives/b!d1/items/f2'] = ['id' => 'f2', 'folder' => []];
         $this->graph->fallback = fn (string $path) => throw new NotFound();
 
         $result = M365Source::probeMenu($this->user(), 5, ['drive_id' => 'b!d1', 'item_id' => 'f2', 'label' => '', 'kind' => 'folder'], '{JJJJ}/x.docx');
-        $this->assertStringStartsWith('Für diesen Monat noch keine Datei gefunden: ' . date('Y') . '/x.docx', $result);
+        $this->assertStringStartsWith('Für diesen Monat keine Datei gefunden (weder „' . date('Y') . '/x.docx“', $result);
     }
 }
 
@@ -165,6 +201,8 @@ class FakeGraph
     public array $responses = [];
     public ?\Closure $fallback = null;
     public ?int $connectionId = null;
+    /** @var list<string> */
+    public array $calls = [];
 
     public function forConnection(?int $connectionId): static
     {
@@ -181,6 +219,7 @@ class FakeGraph
     public function get($user, string $path, array $query = [], array $headers = []): array
     {
         $path = rawurldecode($path);
+        $this->calls[] = $path;
         if (array_key_exists($path, $this->responses)) {
             return $this->responses[$path];
         }

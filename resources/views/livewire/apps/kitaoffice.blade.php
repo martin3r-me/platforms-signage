@@ -292,7 +292,7 @@
 
                                 @php($menuItem = $config['menu_folder_item'] ?? null)
                                 @if($target === 'menu' && (($menuItem['kind'] ?? null) === 'folder' || (!$menuItem && ($config['menu_folder_url'] ?? '') !== '')))
-                                    <div class="text-xs text-[var(--ui-muted)] mt-2">Ordner gewählt – die Datei des Monats wird darin nach diesem Muster gesucht:</div>
+                                    <div class="text-xs text-[var(--ui-muted)] mt-2">Ordner gewählt – die Datei des Monats wird automatisch gefunden (Word/PDF mit Monatsname und Jahr im Namen, z. B. „Speiseplan November 2026.pdf“, auch in Jahr-/Monatsordnern). Optional zuerst nach diesem Muster:</div>
                                     <input type="text" x-model="cfg.menu_file_pattern" class="mt-1 w-full px-3 py-1.5 rounded-lg border border-[var(--ui-border)] text-xs font-mono">
                                     <div class="text-xs text-[var(--ui-muted)] mt-1">Platzhalter: {JJJJ} Jahr, {MM} Monat zweistellig, {Monat} Monatsname. Endung .docx oder .pdf, z. B. „Speiseplan {Monat} {JJJJ}.pdf“.</div>
                                 @else

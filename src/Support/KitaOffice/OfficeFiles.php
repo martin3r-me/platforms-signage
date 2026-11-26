@@ -24,13 +24,33 @@ final class OfficeFiles
     /** Relativer Dateipfad des Monatsplans, z. B. "2026/11 - November/Speiseplan November 2026.docx". */
     public static function menuPath(string $pattern, DateTimeImmutable $day): string
     {
-        $month = self::MONTHS[(int) $day->format('n') - 1];
+        $month = self::monthName($day);
 
         return strtr($pattern ?: self::DEFAULT_MENU_PATTERN, [
             '{JJJJ}'  => $day->format('Y'),
             '{MM}'    => $day->format('m'),
             '{Monat}' => $month,
         ]);
+    }
+
+    public static function monthName(DateTimeImmutable $day): string
+    {
+        return self::MONTHS[(int) $day->format('n') - 1];
+    }
+
+    /**
+     * Passt ein Dateiname zum Monat? Word/PDF mit Monatsname (auch "Maerz") und Jahr im Namen,
+     * z. B. "Speiseplan November 2026.pdf" oder "11_November_2026_Speiseplan.docx".
+     */
+    public static function isMonthFile(string $name, DateTimeImmutable $day): bool
+    {
+        $n = mb_strtolower($name);
+        $month = mb_strtolower(self::monthName($day));
+        $months = $month === 'märz' ? ['märz', 'maerz', 'marz'] : [$month];
+
+        return preg_match('~\.(docx|pdf)$~u', $n) === 1
+            && str_contains($n, $day->format('Y'))
+            && array_filter($months, fn ($m) => str_contains($n, $m)) !== [];
     }
 
     /**

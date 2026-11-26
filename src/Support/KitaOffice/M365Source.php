@@ -133,7 +133,7 @@ final class M365Source
         $path = OfficeFiles::menuPath($pattern, $day->toDateTimeImmutable());
 
         return self::cached($user, $connectionId, 'menu', [self::sourceKey($folder), $path, $day->toDateString()], function () use ($user, $connectionId, $folder, $path, $day) {
-            $file = self::download($user, $connectionId, $folder, $path);
+            $file = self::download($user, $connectionId, $folder, $path, $day->toDateTimeImmutable());
             $menus = OfficeFiles::menusFromFile($file['bytes'], $day->toDateTimeImmutable());
             if ($menus === null) {
                 throw new RuntimeException('Im Speiseplan fehlen die drei Tagesmenüs für heute.');
@@ -183,7 +183,7 @@ final class M365Source
      * Element hinter einer Quelle: ausgewählte Datei/Ordner (drive_id + item_id) oder
      * SharePoint-/OneDrive-Link; optional ein Pfad relativ zum Ordner.
      */
-    private static function item(object $api, User $user, array|string $source, ?string $relPath): array
+    private static function item(object $api, User $user, array|string $source, ?string $relPath, ?\DateTimeImmutable $day = null): array
     {
         if (is_array($source)) {
             $driveId = (string) $source['drive_id'];
@@ -203,7 +203,61 @@ final class M365Source
         }
         $segments = array_map(fn ($s) => rawurlencode($s), array_filter(explode('/', $relPath), fn ($s) => $s !== '' && $s !== '.' && $s !== '..'));
 
-        return $api->get($user, '/drives/' . $api::segment($driveId) . '/items/' . $api::segment((string) $item['id']) . ':/' . implode('/', $segments) . ':');
+        try {
+            return $api->get($user, '/drives/' . $api::segment($driveId) . '/items/' . $api::segment((string) $item['id']) . ':/' . implode('/', $segments) . ':');
+        } catch (\Throwable $e) {
+            // Muster passt nicht: im Ordner (und je einer Ebene Jahr-/Monatsordner) nach der Monatsdatei suchen.
+            $found = $day && (int) $e->getCode() === 404 ? self::monthFile($api, $user, $driveId, (string) $item['id'], $day) : null;
+            if ($found === null) {
+                throw $e;
+            }
+
+            return $api->get($user, '/drives/' . $api::segment($driveId) . '/items/' . $api::segment($found));
+        }
+    }
+
+    /**
+     * Neueste Word-/PDF-Datei mit Monatsname + Jahr im Namen – im Ordner selbst, sonst in
+     * Unterordnern, deren Name Jahr oder Monat enthält (max. zwei Ebenen). Liefert die item-ID.
+     */
+    private static function monthFile(object $api, User $user, string $driveId, string $folderId, \DateTimeImmutable $day, int $depth = 0): ?string
+    {
+        $res = $api->get($user, '/drives/' . $api::segment($driveId) . '/items/' . $api::segment($folderId) . '/children', [
+            '$select' => 'id,name,file,folder,lastModifiedDateTime',
+            '$top'    => 500,
+        ]);
+
+        $best = null;
+        $subfolders = [];
+        foreach ((array) ($res['value'] ?? []) as $c) {
+            $name = (string) ($c['name'] ?? '');
+            if (empty($c['id'])) {
+                continue;
+            }
+            if (isset($c['file']) && OfficeFiles::isMonthFile($name, $day)) {
+                if ($best === null || strcmp((string) ($c['lastModifiedDateTime'] ?? ''), (string) ($best['lastModifiedDateTime'] ?? '')) > 0) {
+                    $best = $c;
+                }
+            } elseif (isset($c['folder'])) {
+                $n = mb_strtolower($name);
+                if (str_contains($n, $day->format('Y')) || str_contains($n, mb_strtolower(OfficeFiles::monthName($day)))) {
+                    $subfolders[] = (string) $c['id'];
+                }
+            }
+        }
+        if ($best !== null) {
+            return (string) $best['id'];
+        }
+        if ($depth >= 2) {
+            return null;
+        }
+        foreach (array_slice($subfolders, 0, 5) as $sub) {
+            if ($id = self::monthFile($api, $user, $driveId, $sub, $day, $depth + 1)) {
+                return $id;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -211,10 +265,10 @@ final class M365Source
      *
      * @return array{bytes:string, name:string, modified_at:?string}
      */
-    private static function download(User $user, int $connectionId, array|string $source, ?string $relPath): array
+    private static function download(User $user, int $connectionId, array|string $source, ?string $relPath, ?\DateTimeImmutable $day = null): array
     {
         $api = app(self::API)->forConnection($connectionId);
-        $item = self::item($api, $user, $source, $relPath);
+        $item = self::item($api, $user, $source, $relPath, $day);
         if ($relPath === null && isset($item['folder'])) {
             throw new RuntimeException('Ausgewählt ist ein Ordner statt einer Datei.');
         }
@@ -350,7 +404,7 @@ final class M365Source
         $day = CarbonImmutable::now('Europe/Berlin')->startOfDay()->toDateTimeImmutable();
         $path = OfficeFiles::menuPath($pattern, $day);
         try {
-            $file = self::download($user, $connectionId, $source, $path);
+            $file = self::download($user, $connectionId, $source, $path, $day);
 
             return OfficeFiles::menusFromFile($file['bytes'], $day) !== null
                 ? 'Heutige Menüs gefunden in „' . $file['name'] . '“ ✓'
@@ -360,7 +414,7 @@ final class M365Source
 
             // Eigene Meldungen tragen keinen HTTP-Code; 404 kommt nur aus Graph.
             return !$isFile && (int) $e->getCode() === 404
-                ? 'Für diesen Monat noch keine Datei gefunden: ' . $path
+                ? 'Für diesen Monat keine Datei gefunden (weder „' . $path . '“ noch eine Datei mit „' . OfficeFiles::monthName($day) . ' ' . $day->format('Y') . '“ im Namen).'
                 : self::publicError($e);
         }
     }
