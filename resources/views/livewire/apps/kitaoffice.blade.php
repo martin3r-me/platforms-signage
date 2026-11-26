@@ -223,7 +223,7 @@
                         </div>
 
                         @foreach([
-                            'menu'  => ['field' => 'menu_folder_item', 'url' => 'menu_folder_url', 'label' => 'Speiseplan: Word-Datei oder Ordner „Speisepläne“', 'icon' => 'heroicon-o-document-text', 'button' => 'In SharePoint auswählen'],
+                            'menu'  => ['field' => 'menu_folder_item', 'url' => 'menu_folder_url', 'label' => 'Speiseplan: Word-/PDF-Datei oder Ordner „Speisepläne“', 'icon' => 'heroicon-o-document-text', 'button' => 'In SharePoint auswählen'],
                         ] as $target => $src)
                             <div>
                                 <label class="block text-sm font-medium text-[var(--ui-secondary)] mb-1">{{ $src['label'] }}</label>
@@ -275,7 +275,7 @@
                                                     </button>
                                                 @empty
                                                     @unless($picker['error'])
-                                                        <div class="px-3 py-2 text-sm text-[var(--ui-muted)]">Keine Unterordner oder Word-Dateien.</div>
+                                                        <div class="px-3 py-2 text-sm text-[var(--ui-muted)]">Keine Unterordner, Word- oder PDF-Dateien.</div>
                                                     @endunless
                                                 @endforelse
                                             </div>
@@ -283,7 +283,7 @@
                                         @php($here = end($picker['trail'])['at'] ?? [])
                                         @if($target === 'menu' && ($here['type'] ?? '') === 'folder')
                                             <div class="px-3 py-2 border-t border-[var(--ui-border)] flex items-center gap-3">
-                                                <span class="flex-1 text-xs text-[var(--ui-muted)]">Word-Datei anklicken – oder den Ordner wählen, wenn jeden Monat eine neue Datei hineinkommt.</span>
+                                                <span class="flex-1 text-xs text-[var(--ui-muted)]">Word- oder PDF-Datei anklicken – oder den Ordner wählen, wenn jeden Monat eine neue Datei hineinkommt.</span>
                                                 <x-ui-button type="button" variant="secondary" size="sm" wire:click="pickerChooseFolder">Diesen Ordner wählen</x-ui-button>
                                             </div>
                                         @endif
@@ -294,9 +294,9 @@
                                 @if($target === 'menu' && (($menuItem['kind'] ?? null) === 'folder' || (!$menuItem && ($config['menu_folder_url'] ?? '') !== '')))
                                     <div class="text-xs text-[var(--ui-muted)] mt-2">Ordner gewählt – die Datei des Monats wird darin nach diesem Muster gesucht:</div>
                                     <input type="text" x-model="cfg.menu_file_pattern" class="mt-1 w-full px-3 py-1.5 rounded-lg border border-[var(--ui-border)] text-xs font-mono">
-                                    <div class="text-xs text-[var(--ui-muted)] mt-1">Platzhalter: {JJJJ} Jahr, {MM} Monat zweistellig, {Monat} Monatsname.</div>
+                                    <div class="text-xs text-[var(--ui-muted)] mt-1">Platzhalter: {JJJJ} Jahr, {MM} Monat zweistellig, {Monat} Monatsname. Endung .docx oder .pdf, z. B. „Speiseplan {Monat} {JJJJ}.pdf“.</div>
                                 @else
-                                    <div class="text-xs text-[var(--ui-muted)] mt-2">Die Tagesmenüs werden aus der Word-Datei gelesen. Kommt jeden Monat eine neue Datei, besser den Ordner wählen.</div>
+                                    <div class="text-xs text-[var(--ui-muted)] mt-2">Die Tagesmenüs werden aus der Word- oder PDF-Datei gelesen (Wochentabelle wie in der Vorlage). Kommt jeden Monat eine neue Datei, besser den Ordner wählen.</div>
                                 @endif
 
                                 @if(empty($config[$src['field']]))

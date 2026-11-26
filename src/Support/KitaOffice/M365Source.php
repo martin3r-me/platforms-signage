@@ -134,7 +134,7 @@ final class M365Source
 
         return self::cached($user, $connectionId, 'menu', [self::sourceKey($folder), $path, $day->toDateString()], function () use ($user, $connectionId, $folder, $path, $day) {
             $file = self::download($user, $connectionId, $folder, $path);
-            $menus = OfficeFiles::menusFromDocx($file['bytes'], $day->toDateTimeImmutable());
+            $menus = OfficeFiles::menusFromFile($file['bytes'], $day->toDateTimeImmutable());
             if ($menus === null) {
                 throw new RuntimeException('Im Speiseplan fehlen die drei Tagesmenüs für heute.');
             }
@@ -285,11 +285,11 @@ final class M365Source
      *   ['type'=>'site','id'=>…]             → Bibliotheken der Website
      *   ['type'=>'folder','drive_id'=>…, 'item_id'=>…|'root'] → Unterordner + Dateien
      *
-     * Einträge: {type: group|site|drive|folder|file, name, ...ids}. Dateien nur mit $fileExt.
+     * Einträge: {type: group|site|drive|folder|file, name, ...ids}. Dateien nur mit Endung aus $fileExt.
      *
      * @return list<array<string, string>>
      */
-    public static function browse(User $user, int $connectionId, array $at, string $fileExt = ''): array
+    public static function browse(User $user, int $connectionId, array $at, string|array $fileExt = ''): array
     {
         $api = app(self::API)->forConnection($connectionId);
         $type = (string) ($at['type'] ?? '');
@@ -333,7 +333,7 @@ final class M365Source
             $row = ['drive_id' => $driveId, 'item_id' => (string) $c['id'], 'name' => (string) ($c['name'] ?? '')];
             if (isset($c['folder'])) {
                 $folders[] = ['type' => 'folder'] + $row;
-            } elseif ($fileExt !== '' && str_ends_with(mb_strtolower($row['name']), $fileExt)) {
+            } elseif (array_filter((array) $fileExt, fn ($ext) => $ext !== '' && str_ends_with(mb_strtolower($row['name']), $ext)) !== []) {
                 $files[] = ['type' => 'file'] + $row;
             }
         }
@@ -352,7 +352,7 @@ final class M365Source
         try {
             $file = self::download($user, $connectionId, $source, $path);
 
-            return OfficeFiles::menusFromDocx($file['bytes'], $day) !== null
+            return OfficeFiles::menusFromFile($file['bytes'], $day) !== null
                 ? 'Heutige Menüs gefunden in „' . $file['name'] . '“ ✓'
                 : '„' . $file['name'] . '“ gefunden, aber ohne Menüs für heute.';
         } catch (\Throwable $e) {

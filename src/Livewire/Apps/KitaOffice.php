@@ -265,7 +265,7 @@ class KitaOffice extends Component
 
         $at = end($this->picker['trail'])['at'] ?? [];
         try {
-            $this->picker['entries'] = M365Source::browse($ctx[0], $ctx[1], $at, '.docx');
+            $this->picker['entries'] = M365Source::browse($ctx[0], $ctx[1], $at, ['.docx', '.pdf']);
         } catch (\Throwable $e) {
             $this->picker['error'] = M365Source::editorError($e);
         }

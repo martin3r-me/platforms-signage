@@ -11,7 +11,7 @@ use ZipArchive;
 
 /**
  * Liest den Speiseplan des Kita-Office-Boards (reine Logik, ohne Laravel):
- * drei Tagesmenüs aus der datierten Wochentabelle (DOCX).
+ * drei Tagesmenüs aus der datierten Wochentabelle (DOCX; PDF siehe PdfMenus).
  * Regeln 1:1 aus Patricks read-menus.ps1.
  */
 final class OfficeFiles
@@ -31,6 +31,16 @@ final class OfficeFiles
             '{MM}'    => $day->format('m'),
             '{Monat}' => $month,
         ]);
+    }
+
+    /**
+     * Speiseplan als Word- oder PDF-Datei (am Inhalt erkannt).
+     *
+     * @return list<array{number:int, text:string}>|null  [] am Wochenende, null wenn der Tag im Plan fehlt
+     */
+    public static function menusFromFile(string $bytes, DateTimeImmutable $day): ?array
+    {
+        return str_starts_with($bytes, '%PDF') ? PdfMenus::fromBytes($bytes, $day) : self::menusFromDocx($bytes, $day);
     }
 
     /**

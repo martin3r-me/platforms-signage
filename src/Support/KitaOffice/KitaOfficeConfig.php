@@ -162,7 +162,7 @@ final class KitaOfficeConfig
     {
         $v = trim((string) (is_scalar($v) ? $v : ''));
 
-        return $v !== '' && mb_strlen($v) <= 200 && !str_contains($v, '..') && preg_match('~\.docx$~i', $v)
+        return $v !== '' && mb_strlen($v) <= 200 && !str_contains($v, '..') && preg_match('~\.(docx|pdf)$~i', $v)
             ? ltrim($v, '/')
             : OfficeFiles::DEFAULT_MENU_PATTERN;
     }
