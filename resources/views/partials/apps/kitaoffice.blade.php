@@ -370,8 +370,8 @@
             const tours = t.tours || [];
             live.textContent = 'Heute · ' + tours.length + ' Fahrten'; live.className = 'ko-live';
             const ps = t.phone_source || {};
-            const phoneLabel = ps.kind === 'sharepoint' ? 'Telefonliste: SharePoint' + (ps.stale ? ' (veraltet)' : '')
-                : ps.error ? 'Telefonliste: ' + ps.error : ps.kind === 'manual' ? 'Telefonliste: manuell' : 'keine Telefonliste';
+            const phoneLabel = ps.kind === 'crm' ? 'Fahrer: CRM' + (ps.list ? ' – ' + ps.list : '')
+                : ps.error ? 'Fahrer: ' + ps.error : ps.kind === 'manual' ? 'Fahrer: manuelle Liste' : 'keine Fahrer-Nummern';
             $('[data-tour-foot]').textContent = 'Stand ' + hm(data.generated_at) + ' · ' + phoneLabel;
             $('[data-tour-count]').textContent = tours.length + ' Fahrten';
             if (!tours.length) { body.innerHTML = '<div class="ko-msg">Heute keine Touren geplant.</div>'; lastToursKey = null; return; }
@@ -451,7 +451,7 @@
                 if (cfg.preview_config) {
                     const pick = {};
                     ['meinconnect_connection_id', 'dedefleet_connection_id', 'm365_connection_id', 'calendar_group_id', 'calendar_days',
-                     'menu_folder_url', 'menu_folder_item', 'menu_file_pattern', 'phone_list_url', 'phone_list_item', 'boxes_per_page', 'offline_minutes', 'door_warning_minutes',
+                     'menu_folder_url', 'menu_folder_item', 'menu_file_pattern', 'crm_contact_list_id', 'boxes_per_page', 'offline_minutes', 'door_warning_minutes',
                      'door_warning_until', 'hide_pickups', 'strip_prefixes', 'driver_aliases', 'whatsapp_only', 'drivers', 'facility_phones', 'box_strip_prefixes']
                         .forEach(function (k) { pick[k] = cfg[k]; });
                     url += (url.indexOf('?') >= 0 ? '&' : '?') + 'cfg=' + encodeURIComponent(JSON.stringify(pick));

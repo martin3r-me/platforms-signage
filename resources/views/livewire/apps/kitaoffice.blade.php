@@ -156,11 +156,11 @@
                     </div>
                 </x-signage-panel>
 
-                <x-signage-panel icon="calendar-days" title="Microsoft 365" subtitle="Menüs des Tages, Office-Kalender und Telefonliste aus SharePoint">
+                <x-signage-panel icon="calendar-days" title="Microsoft 365" subtitle="Menüs des Tages und Office-Kalender">
                     <div class="space-y-4 p-4">
                         @unless($m365Present)
                             <div class="p-3 rounded bg-amber-50 border border-amber-200 text-amber-800 text-sm">
-                                Die Microsoft-365-Anbindung (User-Connectors) ist hier nicht installiert – Menüs, Kalender und Telefonliste bleiben leer.
+                                Die Microsoft-365-Anbindung (User-Connectors) ist hier nicht installiert – Menüs und Kalender bleiben leer.
                             </div>
                         @endunless
                         <div>
@@ -224,7 +224,6 @@
 
                         @foreach([
                             'menu'  => ['field' => 'menu_folder_item', 'url' => 'menu_folder_url', 'label' => 'Speiseplan: Word-Datei oder Ordner „Speisepläne“', 'icon' => 'heroicon-o-document-text', 'button' => 'In SharePoint auswählen'],
-                            'phone' => ['field' => 'phone_list_item', 'url' => 'phone_list_url', 'label' => 'Telefonliste: „Telefonliste Logistik.xlsx“', 'icon' => 'heroicon-o-table-cells', 'button' => 'Datei in SharePoint auswählen'],
                         ] as $target => $src)
                             <div>
                                 <label class="block text-sm font-medium text-[var(--ui-secondary)] mb-1">{{ $src['label'] }}</label>
@@ -276,7 +275,7 @@
                                                     </button>
                                                 @empty
                                                     @unless($picker['error'])
-                                                        <div class="px-3 py-2 text-sm text-[var(--ui-muted)]">{{ $target === 'phone' ? 'Keine Unterordner oder Excel-Dateien.' : 'Keine Unterordner oder Word-Dateien.' }}</div>
+                                                        <div class="px-3 py-2 text-sm text-[var(--ui-muted)]">Keine Unterordner oder Word-Dateien.</div>
                                                     @endunless
                                                 @endforelse
                                             </div>
@@ -287,8 +286,6 @@
                                                 <span class="flex-1 text-xs text-[var(--ui-muted)]">Word-Datei anklicken – oder den Ordner wählen, wenn jeden Monat eine neue Datei hineinkommt.</span>
                                                 <x-ui-button type="button" variant="secondary" size="sm" wire:click="pickerChooseFolder">Diesen Ordner wählen</x-ui-button>
                                             </div>
-                                        @elseif($target === 'phone')
-                                            <div class="px-3 py-2 border-t border-[var(--ui-border)] text-xs text-[var(--ui-muted)]">Excel-Datei anklicken, um sie zu übernehmen.</div>
                                         @endif
                                     </div>
                                 @endif
@@ -298,10 +295,8 @@
                                     <div class="text-xs text-[var(--ui-muted)] mt-2">Ordner gewählt – die Datei des Monats wird darin nach diesem Muster gesucht:</div>
                                     <input type="text" x-model="cfg.menu_file_pattern" class="mt-1 w-full px-3 py-1.5 rounded-lg border border-[var(--ui-border)] text-xs font-mono">
                                     <div class="text-xs text-[var(--ui-muted)] mt-1">Platzhalter: {JJJJ} Jahr, {MM} Monat zweistellig, {Monat} Monatsname.</div>
-                                @elseif($target === 'menu')
-                                    <div class="text-xs text-[var(--ui-muted)] mt-2">Die Tagesmenüs werden aus der Word-Datei gelesen. Kommt jeden Monat eine neue Datei, besser den Ordner wählen.</div>
                                 @else
-                                    <div class="text-xs text-[var(--ui-muted)] mt-2">Spalten „Fahrer“ und „Nummer“/„Telefon“. Die manuelle Liste unter Touren ergänzt sie.</div>
+                                    <div class="text-xs text-[var(--ui-muted)] mt-2">Die Tagesmenüs werden aus der Word-Datei gelesen. Kommt jeden Monat eine neue Datei, besser den Ordner wählen.</div>
                                 @endif
 
                                 @if(empty($config[$src['field']]))
@@ -339,9 +334,27 @@
                         </label>
 
                         <div>
-                            <div class="text-sm font-medium text-[var(--ui-secondary)] mb-1">Telefonliste der Fahrer</div>
+                            <label class="block text-sm font-medium text-[var(--ui-secondary)] mb-1">Fahrer-Telefonnummern: CRM-Kontaktliste</label>
+                            <select x-model="cfg.crm_contact_list_id" x-on:change="send()"
+                                    class="w-full px-3 py-2 rounded-lg border border-[var(--ui-border)] bg-white text-sm">
+                                <option value="">– keine CRM-Liste –</option>
+                                @foreach($crmLists as $l)
+                                    <option value="{{ $l['id'] }}">{{ $l['label'] }}</option>
+                                @endforeach
+                            </select>
+                            <div class="text-xs text-[var(--ui-muted)] mt-1">
+                                @if(!$crmPresent)
+                                    Das CRM ist hier nicht installiert.
+                                @else
+                                    Name und Mobilnummer kommen aus den Kontakten der Liste (z. B. „Fahrer Kita Office“). Neue Fahrer im CRM in diese Liste aufnehmen.
+                                @endif
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="text-sm font-medium text-[var(--ui-secondary)] mb-1">Weitere Fahrer (manuell)</div>
                             <div class="text-xs text-[var(--ui-muted)] mb-2">
-                                Ergänzt die Telefonliste aus SharePoint (oder ersetzt sie, solange keine hinterlegt ist).
+                                Ergänzt die CRM-Liste, z. B. für Aushilfen ohne CRM-Kontakt.
                                 Fehlende oder mehrdeutige Treffer werden auf dem Bildschirm markiert, nie geraten.
                             </div>
                             <template x-for="(row, i) in cfg.drivers" :key="'d'+i">

@@ -10,7 +10,7 @@ use Platform\Core\Models\User;
 use RuntimeException;
 
 /**
- * Microsoft-365-Quellen des Kita-Office-Boards (Gruppenkalender, Speiseplan, Telefonliste)
+ * Microsoft-365-Quellen des Kita-Office-Boards (Gruppenkalender, Speiseplan)
  * über die User-Connection aus platform-user-connectors.
  *
  * Zugriffsmodell: Graph wird immer mit einer M365-Connection aufgerufen, auf die der
@@ -143,16 +143,6 @@ final class M365Source
         });
     }
 
-    /** Fahrer + Telefonnummer aus der Telefonliste (XLSX). */
-    public static function contacts(User $user, int $connectionId, array|string $file): array
-    {
-        return self::cached($user, $connectionId, 'phones', [self::sourceKey($file)], function () use ($user, $connectionId, $file) {
-            $file = self::download($user, $connectionId, $file, null);
-
-            return ['contacts' => OfficeFiles::contactsFromXlsx($file['bytes']), 'file' => $file['name'], 'modified_at' => $file['modified_at']];
-        });
-    }
-
     // ------------------------------------------------------------------
 
     /**
@@ -226,7 +216,7 @@ final class M365Source
         $api = app(self::API)->forConnection($connectionId);
         $item = self::item($api, $user, $source, $relPath);
         if ($relPath === null && isset($item['folder'])) {
-            throw new RuntimeException('Ausgewählt ist ein Ordner statt der Telefonliste.');
+            throw new RuntimeException('Ausgewählt ist ein Ordner statt einer Datei.');
         }
 
         $downloadUrl = (string) ($item['@microsoft.graph.downloadUrl'] ?? '');
@@ -372,18 +362,6 @@ final class M365Source
             return !$isFile && (int) $e->getCode() === 404
                 ? 'Für diesen Monat noch keine Datei gefunden: ' . $path
                 : self::publicError($e);
-        }
-    }
-
-    /** Sofort-Prüfung im Editor: Wie viele Fahrer liest die Telefonliste? */
-    public static function probeContacts(User $user, int $connectionId, array|string $file): string
-    {
-        try {
-            $count = count(OfficeFiles::contactsFromXlsx(self::download($user, $connectionId, $file, null)['bytes']));
-
-            return $count > 0 ? $count . ' Einträge gelesen ✓' : 'Keine Einträge gefunden – Spalten „Fahrer“ und „Nummer“/„Telefon“ prüfen.';
-        } catch (\Throwable $e) {
-            return self::publicError($e);
         }
     }
 

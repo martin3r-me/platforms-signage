@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Platform\Core\Models\User;
 use Platform\Signage\Support\KitaOffice\BoxRules;
+use Platform\Signage\Support\KitaOffice\CrmDriverSource;
 use Platform\Signage\Support\KitaOffice\DriverDirectory;
 use Platform\Signage\Support\KitaOffice\KitaOfficeConfig;
 use Platform\Signage\Support\KitaOffice\M365Source;
@@ -15,8 +16,8 @@ use Platform\Signage\Support\KitaOffice\M365Source;
  * und wendet die Kita-Regeln an:
  *  - Boxen: MeinConnect-Connection aus platforms-integrations (Gastfreigabe).
  *  - Touren: bestehende DedeFleet-Anbindung (FleetBoardService), ergänzt um
- *    Fahrer-Telefonnummern aus der Telefonliste.
- *  - Speiseplan, Office-Kalender, Telefonliste: Microsoft 365 (platform-user-connectors)
+ *    Fahrer-Telefonnummern aus der CRM-Kontaktliste (+ manuelle Ergänzung).
+ *  - Speiseplan, Office-Kalender: Microsoft 365 (platform-user-connectors)
  *    über die ausgewählte M365-Connection, siehe M365Source.
  *  - Wetter lädt der Player selbst (Open-Meteo), Uhr/Datum/KW ebenfalls.
  *
@@ -58,10 +59,10 @@ class KitaOfficeBoardService
      * @param User|null           $m365User User, mit dem die M365-Connection aufgelöst wird
      *                                      (Editor: angemeldeter User; Bildschirm: wer sie gespeichert hat)
      */
-    public static function board(?User $user, array $config, ?User $m365User): array
+    public static function board(?User $user, array $config, ?User $m365User, ?int $teamId = null): array
     {
         $now = time();
-        $phones = self::phoneList($m365User, $config);
+        $phones = self::phoneList($config, $teamId);
 
         return [
             'generated_at'    => gmdate(DATE_ATOM, $now),
@@ -74,7 +75,7 @@ class KitaOfficeBoardService
     }
 
     // ---------------------------------------------------------------------
-    // Microsoft 365 (Speiseplan, Kalender, Telefonliste)
+    // Microsoft 365 (Speiseplan, Kalender)
     // ---------------------------------------------------------------------
 
     /** Grund, warum M365 nicht genutzt werden kann – oder null. */
@@ -116,20 +117,20 @@ class KitaOfficeBoardService
     }
 
     /**
-     * Telefonliste aus SharePoint, ergänzt um die manuellen Einträge (Ersatz/Ergänzung).
+     * Fahrer-Telefonnummern aus der CRM-Kontaktliste, ergänzt um die manuellen Einträge.
      *
      * @return array{contacts: list<array{name:string,phone:string}>, source: array}
      */
-    private static function phoneList(?User $user, array $config): array
+    private static function phoneList(array $config, ?int $teamId): array
     {
         $manual = $config['drivers'] ?? [];
-        $file = KitaOfficeConfig::source($config, 'phone_list_item', 'phone_list_url');
-        if ($file === null || self::m365Missing($user, $config)) {
+        $listId = $config['crm_contact_list_id'] ?? null;
+        if (!$listId || !$teamId) {
             return ['contacts' => $manual, 'source' => ['kind' => $manual ? 'manual' : 'none']];
         }
 
-        $list = M365Source::contacts($user, (int) $config['m365_connection_id'], $file);
-        $contacts = $list['contacts'] ?? [];
+        $list = CrmDriverSource::contacts($teamId, (int) $listId);
+        $contacts = $list['contacts'];
         $seen = [];
         foreach ($contacts as $c) {
             $seen[mb_strtolower($c['name']) . '|' . preg_replace('~\D~', '', $c['phone'])] = true;
@@ -141,11 +142,9 @@ class KitaOfficeBoardService
         }
 
         return ['contacts' => $contacts, 'source' => [
-            'kind'        => !empty($list['ok']) ? 'sharepoint' : ($manual ? 'manual' : 'none'),
-            'file'        => $list['file'] ?? null,
-            'stale'       => (bool) ($list['stale'] ?? false),
-            'error'       => $list['error'] ?? null,
-            'checked_at'  => $list['checked_at'] ?? null,
+            'kind'  => $list['ok'] ? 'crm' : ($manual ? 'manual' : 'none'),
+            'list'  => $list['list'],
+            'error' => $list['error'],
         ]];
     }
 

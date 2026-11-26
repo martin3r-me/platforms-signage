@@ -193,6 +193,7 @@ class ScreenController
             $media->user,
             KitaOfficeConfig::sanitize($media->config ?? []),
             $m365User,
+            (int) $media->team_id,
         ));
     }
 

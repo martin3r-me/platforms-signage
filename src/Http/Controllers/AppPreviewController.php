@@ -102,6 +102,8 @@ class AppPreviewController
             $config = is_array($decoded) ? $decoded : [];
         }
 
-        return response()->json(KitaOfficeBoardService::board($user, KitaOfficeConfig::sanitize($config), $user));
+        $teamId = isset($media) ? (int) $media->team_id : (int) ($user?->currentTeam?->id ?? 0);
+
+        return response()->json(KitaOfficeBoardService::board($user, KitaOfficeConfig::sanitize($config), $user, $teamId ?: null));
     }
 }

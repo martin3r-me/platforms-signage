@@ -10,7 +10,7 @@ use Platform\Signage\Support\KitaOffice\OfficeFiles;
 use ZipArchive;
 
 /**
- * Speiseplan (DOCX) und Telefonliste (XLSX) nach Patricks Regeln (kein Laravel nötig).
+ * Speiseplan (DOCX) nach Patricks Regeln (kein Laravel nötig).
  */
 class KitaOfficeOfficeFilesTest extends TestCase
 {
@@ -106,33 +106,14 @@ class KitaOfficeOfficeFilesTest extends TestCase
         $this->assertSame('2026/03 - März/Speiseplan März 2026.docx', OfficeFiles::menuPath(OfficeFiles::DEFAULT_MENU_PATTERN, $this->day('2026-03-02')));
     }
 
-    public function test_phone_list_from_xlsx(): void
-    {
-        $bytes = $this->zip([
-            'xl/workbook.xml' => '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Liste" sheetId="1" r:id="rId1"/></sheets></workbook>',
-            'xl/_rels/workbook.xml.rels' => '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
-            'xl/sharedStrings.xml' => '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Fahrer</t></si><si><t>Nummer</t></si><si><t>Yosko  Petrov</t></si><si><r><t>Ali </t></r><r><t>Demir</t></r></si></sst>',
-            'xl/worksheets/sheet1.xml' => '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
-                . '<row r="1"><c r="A1" t="inlineStr"><is><t>Telefonliste Logistik</t></is></c></row>'
-                . '<row r="2"><c r="B2" t="s"><v>0</v></c><c r="C2" t="s"><v>1</v></c></row>'
-                . '<row r="3"><c r="B3" t="s"><v>2</v></c><c r="C3" t="inlineStr"><is><t>\'0171 111 22</t></is></c></row>'
-                . '<row r="4"><c r="B4" t="s"><v>3</v></c><c r="C4" t="inlineStr"><is><t>+49 (171) 2-3</t></is></c></row>'
-                . '<row r="5"><c r="B5" t="inlineStr"><is><t>Ohne Nummer</t></is></c><c r="C5" t="inlineStr"><is><t>folgt</t></is></c></row>'
-                . '</sheetData></worksheet>',
-        ]);
-
-        $this->assertSame([
-            ['name' => 'Yosko Petrov', 'phone' => '0171 111 22'],
-            ['name' => 'Ali Demir', 'phone' => '+49 (171) 2-3'],
-        ], OfficeFiles::contactsFromXlsx($bytes));
-    }
-
     public function test_m365_config_is_sanitized(): void
     {
         $cfg = KitaOfficeConfig::sanitize([
             'm365_connection_id' => '7',
             'calendar_group_id'  => 'nope',
             'menu_folder_url'    => 'https://evil.example.com/x',
+            'menu_folder_item'   => ['drive_id' => 'b!x', 'item_id' => '1', 'kind' => 'file'],
+            'crm_contact_list_id' => '3',
             'phone_list_url'     => 'https://broichcatering.sharepoint.com/:x:/s/kita/abc',
             'menu_file_pattern'  => '../geheim.docx',
         ]);
@@ -140,7 +121,10 @@ class KitaOfficeOfficeFilesTest extends TestCase
         $this->assertSame(7, $cfg['m365_connection_id']);
         $this->assertSame('', $cfg['calendar_group_id']);
         $this->assertSame('', $cfg['menu_folder_url']);
-        $this->assertSame('https://broichcatering.sharepoint.com/:x:/s/kita/abc', $cfg['phone_list_url']);
+        $this->assertSame('file', $cfg['menu_folder_item']['kind']);
+        $this->assertSame(3, $cfg['crm_contact_list_id']);
+        $this->assertArrayNotHasKey('phone_list_url', $cfg, 'Excel-Telefonliste gibt es nicht mehr');
+        $this->assertNull(KitaOfficeConfig::sanitize(['crm_contact_list_id' => 'abc'])['crm_contact_list_id']);
         $this->assertSame(OfficeFiles::DEFAULT_MENU_PATTERN, $cfg['menu_file_pattern']);
         $this->assertSame('', KitaOfficeConfig::sanitize([])['calendar_group_id']);
         $this->assertSame('DFF24F5A-A951-4BEA-9829-A7D577507106', KitaOfficeConfig::sanitize(['calendar_group_id' => 'DFF24F5A-A951-4BEA-9829-A7D577507106'])['calendar_group_id']);

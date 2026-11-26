@@ -10,10 +10,9 @@ use RuntimeException;
 use ZipArchive;
 
 /**
- * Liest die beiden Office-Dateien des Kita-Office-Boards (reine Logik, ohne Laravel):
- *  - Speiseplan (DOCX): drei Tagesmenüs aus der datierten Wochentabelle,
- *  - Telefonliste Logistik (XLSX): Fahrer + Telefonnummer.
- * Regeln 1:1 aus Patricks read-menus.ps1 / read-contacts.ps1.
+ * Liest den Speiseplan des Kita-Office-Boards (reine Logik, ohne Laravel):
+ * drei Tagesmenüs aus der datierten Wochentabelle (DOCX).
+ * Regeln 1:1 aus Patricks read-menus.ps1.
  */
 final class OfficeFiles
 {
@@ -105,84 +104,6 @@ final class OfficeFiles
         return $complete ? $menus : null;
     }
 
-    /** @return list<array{name:string, phone:string}> */
-    public static function contactsFromXlsx(string $bytes): array
-    {
-        $entries = self::zipEntries($bytes, null);
-        if (!isset($entries['xl/workbook.xml'], $entries['xl/_rels/workbook.xml.rels'])) {
-            throw new RuntimeException('Telefonliste ist keine Excel-Datei.');
-        }
-
-        $strings = [];
-        if (isset($entries['xl/sharedStrings.xml'])) {
-            foreach (self::dom($entries['xl/sharedStrings.xml'])->getElementsByTagNameNS('*', 'si') as $si) {
-                $strings[] = self::textOf($si, 't');
-            }
-        }
-
-        $rels = [];
-        foreach (self::dom($entries['xl/_rels/workbook.xml.rels'])->getElementsByTagNameNS('*', 'Relationship') as $r) {
-            $rels[$r->getAttribute('Id')] = $r->getAttribute('Target');
-        }
-
-        $contacts = [];
-        $foundHeader = false;
-        $relNs = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-
-        foreach (self::dom($entries['xl/workbook.xml'])->getElementsByTagNameNS('*', 'sheet') as $sheet) {
-            $target = $rels[$sheet->getAttributeNS($relNs, 'id')] ?? null;
-            if (!$target) {
-                continue;
-            }
-            $target = str_starts_with($target, '/') ? ltrim($target, '/') : 'xl/' . $target;
-            if (!isset($entries[$target])) {
-                continue;
-            }
-
-            $nameCol = $phoneCol = null;
-            foreach (self::dom($entries[$target])->getElementsByTagNameNS('*', 'row') as $row) {
-                $cells = [];
-                foreach ($row->getElementsByTagNameNS('*', 'c') as $c) {
-                    $type = $c->getAttribute('t');
-                    $value = $type === 'inlineStr' ? self::textOf($c, 't') : self::textOf($c, 'v');
-                    if ($type === 's') {
-                        $value = $strings[(int) $value] ?? '';
-                    }
-                    $cells[preg_replace('~\d~', '', $c->getAttribute('r'))] = self::clean($value);
-                }
-
-                if ($nameCol === null) {
-                    foreach ($cells as $col => $v) {
-                        if ($v === 'Fahrer') {
-                            $nameCol = $col;
-                        }
-                        if (in_array($v, ['Nummer', 'Telefon', 'Telefonnummer'], true)) {
-                            $phoneCol = $col;
-                        }
-                    }
-                    if ($nameCol !== null && $phoneCol !== null) {
-                        $foundHeader = true;
-                    } else {
-                        $nameCol = $phoneCol = null;
-                    }
-                    continue;
-                }
-
-                $name = $cells[$nameCol] ?? '';
-                $phone = trim(trim($cells[$phoneCol] ?? '', "\"'"));
-                if ($name !== '' && $phone !== '' && $name !== 'Fahrer' && preg_match('~^\+?[0-9\s()/.\-]+$~', $phone)) {
-                    $contacts[] = ['name' => $name, 'phone' => $phone];
-                }
-            }
-        }
-
-        if (!$foundHeader || $contacts === []) {
-            throw new RuntimeException('Keine Fahrer und Telefonnummern in der Telefonliste erkannt.');
-        }
-
-        return $contacts;
-    }
-
     // ------------------------------------------------------------------
 
     /**
@@ -240,15 +161,6 @@ final class OfficeFiles
         return self::clean($s);
     }
 
-    private static function textOf(DOMElement $el, string $local): string
-    {
-        $s = '';
-        foreach ($el->getElementsByTagNameNS('*', $local) as $t) {
-            $s .= $t->textContent;
-        }
-
-        return $s;
-    }
 
     private static function clean(string $s): string
     {

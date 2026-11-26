@@ -8,6 +8,7 @@ use Platform\Signage\Livewire\Concerns\WithCurrentTeam;
 use Platform\Signage\Models\SignageMedia;
 use Platform\Signage\Models\SignageScreen;
 use Platform\Signage\Support\FleetBoardService;
+use Platform\Signage\Support\KitaOffice\CrmDriverSource;
 use Platform\Signage\Support\KitaOffice\KitaOfficeConfig;
 use Platform\Signage\Support\KitaOffice\M365Source;
 use Platform\Signage\Support\KitaOfficeBoardService;
@@ -39,15 +40,15 @@ class KitaOffice extends Component
     #[Locked]
     public ?string $m365GroupsError = null;
 
-    /** SharePoint-Auswahl: target (menu|phone), Pfad (trail) und Einträge der aktuellen Ebene. */
+    /** SharePoint-Auswahl: target (menu), Pfad (trail) und Einträge der aktuellen Ebene. */
     #[Locked]
     public array $picker = ['target' => null, 'trail' => [], 'entries' => [], 'error' => null];
 
-    /** Ergebnis der Sofort-Prüfung je Quelle (menu|phone). */
+    /** Ergebnis der Sofort-Prüfung je Quelle (menu). */
     #[Locked]
-    public array $probe = ['menu' => null, 'phone' => null];
+    public array $probe = ['menu' => null];
 
-    private const PICK_FIELDS = ['menu' => 'menu_folder_item', 'phone' => 'phone_list_item'];
+    private const PICK_FIELDS = ['menu' => 'menu_folder_item'];
 
     public function mount(?SignageMedia $media = null): void
     {
@@ -85,7 +86,7 @@ class KitaOffice extends Component
         }
 
         $previous = $media ? KitaOfficeConfig::sanitize($media->config ?? []) : [];
-        $fields = ['m365_connection_id', 'calendar_group_id', 'menu_folder_url', 'menu_folder_item', 'menu_file_pattern', 'phone_list_url', 'phone_list_item'];
+        $fields = ['m365_connection_id', 'calendar_group_id', 'menu_folder_url', 'menu_folder_item', 'menu_file_pattern'];
         $unchanged = $previous !== [] && array_intersect_key($previous, array_flip($fields)) == array_intersect_key($config, array_flip($fields));
         $previousUser = (int) (($media->config ?? [])['m365_user_id'] ?? 0);
 
@@ -125,7 +126,7 @@ class KitaOffice extends Component
     {
         $this->m365Groups = [];
         $this->m365GroupsError = null;
-        $this->probe = ['menu' => null, 'phone' => null];
+        $this->probe = ['menu' => null];
 
         if (!$ctx = $this->m365Context()) {
             $this->m365GroupsError = ($this->config['m365_connection_id'] ?? null) ? $this->m365ContextError() : null;
@@ -203,15 +204,13 @@ class KitaOffice extends Component
         $this->dispatch('kitaoffice-config-updated');
     }
 
-    /** Sofort-Prüfung: Speiseplan für heute auffindbar bzw. Telefonliste lesbar? */
+    /** Sofort-Prüfung: Speiseplan mit Menüs für heute auffindbar? */
     public function probeSource(string $target): void
     {
         abort_unless(isset(self::PICK_FIELDS[$target]), 404);
 
         $config = KitaOfficeConfig::sanitize($this->config);
-        $source = $target === 'menu'
-            ? KitaOfficeConfig::source($config, 'menu_folder_item', 'menu_folder_url')
-            : KitaOfficeConfig::source($config, 'phone_list_item', 'phone_list_url');
+        $source = KitaOfficeConfig::source($config, 'menu_folder_item', 'menu_folder_url');
 
         if ($source === null) {
             $this->probe[$target] = null;
@@ -224,9 +223,7 @@ class KitaOffice extends Component
             return;
         }
 
-        $this->probe[$target] = $target === 'menu'
-            ? M365Source::probeMenu($ctx[0], $ctx[1], $source, $config['menu_file_pattern'])
-            : M365Source::probeContacts($ctx[0], $ctx[1], $source);
+        $this->probe[$target] = M365Source::probeMenu($ctx[0], $ctx[1], $source, $config['menu_file_pattern']);
     }
 
     private function choose(string $driveId, string $itemId, ?string $fileName): void
@@ -268,7 +265,7 @@ class KitaOffice extends Component
 
         $at = end($this->picker['trail'])['at'] ?? [];
         try {
-            $this->picker['entries'] = M365Source::browse($ctx[0], $ctx[1], $at, $this->picker['target'] === 'phone' ? '.xlsx' : '.docx');
+            $this->picker['entries'] = M365Source::browse($ctx[0], $ctx[1], $at, '.docx');
         } catch (\Throwable $e) {
             $this->picker['error'] = M365Source::editorError($e);
         }
@@ -345,6 +342,8 @@ class KitaOffice extends Component
             'meinconnectPresent'     => KitaOfficeBoardService::meinconnectAvailable(),
             'dedefleetConnections'   => FleetBoardService::connectionsForUser($user),
             'dedefleetPresent'       => FleetBoardService::integrationPresent(),
+            'crmLists'               => CrmDriverSource::listsForTeam($this->teamId()),
+            'crmPresent'             => CrmDriverSource::available(),
             'dataEndpoint'           => route('signage.apps.kitaoffice.data'),
             'logoImages'             => $images->map(fn ($m) => ['id' => $m->id, 'name' => (string) $m->name])->all(),
             'logoUrls'               => $images->mapWithKeys(fn ($m) => [$m->id => $manifest->mediaUrl($m)])->all(),

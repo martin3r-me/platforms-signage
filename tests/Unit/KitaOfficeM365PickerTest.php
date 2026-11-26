@@ -9,7 +9,7 @@ use Platform\Signage\Support\KitaOffice\KitaOfficeConfig;
 use Platform\Signage\Support\KitaOffice\M365Source;
 
 /**
- * Auswahl von Kalender-Gruppe, Speiseplan-Ordner und Telefonliste im Editor:
+ * Auswahl von Kalender-Gruppe und Speiseplan (Datei oder Ordner) im Editor:
  * Bereinigung der gespeicherten Kennungen und die Graph-Abfragen des Browsers
  * (gegen eine nachgebaute Graph-API, ohne Netz).
  */

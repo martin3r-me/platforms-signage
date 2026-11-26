@@ -25,6 +25,7 @@ final class KitaOfficeConfig
             'box_strip_prefixes'      => ['DRK Kita', 'Familienzentrum'],
             'meinconnect_connection_id' => null,
             'dedefleet_connection_id' => null,
+            'crm_contact_list_id'     => null, // CRM-Kontaktliste mit den Fahrern (Telefonnummern)
             // Microsoft 365 (platform-user-connectors): Connection des speichernden Users
             'm365_connection_id'      => null,
             'calendar_group_id'       => '',   // M365-Gruppe (im Editor ausgewählt)
@@ -33,8 +34,6 @@ final class KitaOfficeConfig
             'menu_folder_url'         => '',   // SharePoint-Link auf den Ordner "Speisepläne"
             'menu_folder_item'        => null, // im Editor ausgewählte Datei oder Ordner (hat Vorrang vor dem Link)
             'menu_file_pattern'       => OfficeFiles::DEFAULT_MENU_PATTERN,
-            'phone_list_url'          => '',   // SharePoint-Link auf "Telefonliste Logistik.xlsx"
-            'phone_list_item'         => null, // im Editor ausgewählte Datei (hat Vorrang vor dem Link)
             'city'                    => 'Düsseldorf',
             'latitude'                => 51.23,
             'longitude'               => 6.78,
@@ -52,7 +51,7 @@ final class KitaOfficeConfig
                 ['from' => 'T. Giesecke', 'to' => 'Thomas Giesecke'],
             ],
             'whatsapp_only'           => ['Hicham', 'Salim'],
-            'drivers'                 => [],   // [{name, phone}] – manuelle Telefonliste (bis die M365-Liste angebunden ist)
+            'drivers'                 => [],   // [{name, phone}] – manuelle Ergänzung zur CRM-Fahrerliste
             'facility_phones'         => [
                 ['match' => 'Lebensbaum', 'phone' => '02161 9023605'],
                 ['match' => 'Herrenshoff', 'phone' => '02161 644105'],
@@ -82,6 +81,7 @@ final class KitaOfficeConfig
             'box_strip_prefixes'        => self::strings($cfg['box_strip_prefixes'] ?? $d['box_strip_prefixes'], 60),
             'meinconnect_connection_id' => $id($cfg['meinconnect_connection_id'] ?? null),
             'dedefleet_connection_id'   => $id($cfg['dedefleet_connection_id'] ?? null),
+            'crm_contact_list_id'       => $id($cfg['crm_contact_list_id'] ?? null),
             'm365_connection_id'        => $id($cfg['m365_connection_id'] ?? null),
             'calendar_group_id'         => self::guid($cfg['calendar_group_id'] ?? $d['calendar_group_id']),
             'calendar_group_name'       => $str($cfg['calendar_group_name'] ?? '', 200),
@@ -89,8 +89,6 @@ final class KitaOfficeConfig
             'menu_folder_url'           => self::sharePointUrl($cfg['menu_folder_url'] ?? ''),
             'menu_folder_item'          => self::driveItem($cfg['menu_folder_item'] ?? null),
             'menu_file_pattern'         => self::pattern($cfg['menu_file_pattern'] ?? $d['menu_file_pattern']),
-            'phone_list_url'            => self::sharePointUrl($cfg['phone_list_url'] ?? ''),
-            'phone_list_item'           => self::driveItem($cfg['phone_list_item'] ?? null),
             'city'                      => $str($cfg['city'] ?? $d['city'], 80),
             'latitude'                  => $float($cfg['latitude'] ?? null, -90, 90, $d['latitude']),
             'longitude'                 => $float($cfg['longitude'] ?? null, -180, 180, $d['longitude']),
