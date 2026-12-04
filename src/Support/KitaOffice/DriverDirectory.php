@@ -6,10 +6,11 @@ namespace Platform\Signage\Support\KitaOffice;
  * Fahrername → Telefonnummer, nach den Regeln aus Patricks Prototyp:
  *  - Dienstleister-Präfixe ("Onway / …") werden entfernt.
  *  - Bei mehreren Namen ("A + B", "A / B", "A & B", "A und B") zählt der erste.
- *  - Aliase (z. B. Mimi → Hicham, Serdat → Sedat, T. Giesecke → Thomas Giesecke).
+ *  - Aliase aus der App-Konfiguration und aus dem CRM-Spitznamen (z. B. "Micha" bei Michael …).
+ *    Bei gleichem Alias gilt der App-Eintrag.
  *  - Abgleich exakt über den normalisierten Namen; bei einem einzelnen Vornamen
  *    ersatzweise über den Vornamen. Mehrdeutige Treffer werden gemeldet, nie geraten.
- *  - Für einzelne Fahrer wird "nur über WhatsApp" angezeigt.
+ *  - "Nur über WhatsApp": aus der App-Konfiguration oder dem Vermerk an der CRM-Nummer.
  *
  * Reine Logik, ohne Laravel.
  */
@@ -25,7 +26,8 @@ final class DriverDirectory
     private array $whatsappOnly = [];
 
     /**
-     * @param list<array{name:string, phone:string}> $contacts
+     * @param list<array{name:string, phone:string, aliases?:list<string>, whatsapp_only?:bool}> $contacts
+     *        aliases/whatsapp_only kommen aus dem CRM (Spitzname bzw. Vermerk an der Nummer)
      * @param list<array{from:string, to:string}>    $aliases
      * @param list<string>                           $whatsappOnly
      * @param list<string>                           $prefixes
@@ -39,6 +41,19 @@ final class DriverDirectory
         foreach ($aliases as $a) {
             if (($a['from'] ?? '') !== '' && ($a['to'] ?? '') !== '') {
                 $this->aliases[self::aliasKey($a['from'])] = trim($a['to']);
+            }
+        }
+        // Spitznamen aus dem CRM: nur, wo die App nichts Eigenes festlegt.
+        foreach ($contacts as $c) {
+            $target = trim((string) ($c['name'] ?? ''));
+            foreach ((array) ($c['aliases'] ?? []) as $alias) {
+                $k = self::aliasKey((string) $alias);
+                if ($target !== '' && $k !== '' && !isset($this->aliases[$k])) {
+                    $this->aliases[$k] = $target;
+                }
+            }
+            if (!empty($c['whatsapp_only']) && $target !== '') {
+                $this->whatsappOnly[self::key($target)] = true;
             }
         }
         foreach ($whatsappOnly as $name) {
@@ -86,7 +101,9 @@ final class DriverDirectory
             return ['driver' => '', 'phone' => null, 'status' => 'missing', 'note' => '', 'whatsapp_only' => false];
         }
 
-        $matches = array_filter($this->contacts, fn ($c) => self::key($this->displayName((string) ($c['name'] ?? ''))) === $key);
+        // Kontaktname direkt oder über einen App-Alias aufgelöst (Aliase können in beide Richtungen zeigen).
+        $matches = array_filter($this->contacts, fn ($c) => self::key((string) ($c['name'] ?? '')) === $key
+            || self::key($this->displayName((string) ($c['name'] ?? ''))) === $key);
 
         if ($matches === [] && !str_contains($key, ' ')) {
             $matches = array_filter($this->contacts, fn ($c) => explode(' ', self::key((string) ($c['name'] ?? '')))[0] === $key);
@@ -120,7 +137,7 @@ final class DriverDirectory
         return trim(preg_replace('~\s+~u', ' ', mb_strtolower($name)) ?? '');
     }
 
-    /** Alias-Schlüssel: zusätzlich ohne Punkte und Leerzeichen ("T.Giesecke" = "t giesecke"). */
+    /** Alias-Schlüssel: zusätzlich ohne Punkte und Leerzeichen ("T.Muster" = "t muster"). */
     private static function aliasKey(string $name): string
     {
         return preg_replace('~[\s.]+~u', '', self::key($name)) ?? '';

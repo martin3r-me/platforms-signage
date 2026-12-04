@@ -7,9 +7,8 @@ namespace Platform\Signage\Support\KitaOffice;
  * Bereinigung. Wird vom Editor beim Speichern und vom Vorschau-Endpoint genutzt,
  * damit beide dieselben Regeln anwenden. Reine Logik, ohne Laravel.
  *
- * Fachliche Regeln (Fahrer-Aliase, "nur WhatsApp", Einrichtungstelefone) stammen aus
- * Patricks Prototyp und sind hier bewusst KONFIGURATION statt Code: sie ändern sich
- * mit dem Personal.
+ * Fachliche Regeln (Fahrer-Aliase, "nur WhatsApp", Einrichtungstelefone) sind KONFIGURATION
+ * je App bzw. Daten im CRM – keine Personendaten als Standardwerte im Code.
  */
 final class KitaOfficeConfig
 {
@@ -49,18 +48,12 @@ final class KitaOfficeConfig
             'door_warning_until'      => '11:00',
             'hide_pickups'            => true,
             'strip_prefixes'          => ['Onway'],
-            'driver_aliases'          => [
-                ['from' => 'Mimi', 'to' => 'Hicham'],
-                ['from' => 'Serdat', 'to' => 'Sedat'],
-                ['from' => 'Thomas G', 'to' => 'Thomas Giesecke'],
-                ['from' => 'T. Giesecke', 'to' => 'Thomas Giesecke'],
-            ],
-            'whatsapp_only'           => ['Hicham', 'Salim'],
+            // Personenbezogenes gehört nicht in den Code: Spitznamen und "nur WhatsApp" pflegt das CRM,
+            // Abweichungen je App der Editor.
+            'driver_aliases'          => [],
+            'whatsapp_only'           => [],
             'drivers'                 => [],   // [{name, phone}] – manuelle Ergänzung zur CRM-Fahrerliste
-            'facility_phones'         => [
-                ['match' => 'Lebensbaum', 'phone' => '02161 9023605'],
-                ['match' => 'Herrenshoff', 'phone' => '02161 644105'],
-            ],
+            'facility_phones'         => [],
         ];
     }
 

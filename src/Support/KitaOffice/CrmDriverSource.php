@@ -73,16 +73,23 @@ final class CrmDriverSource
 
                 foreach ($members as $contact) {
                     $name = trim((string) $contact->full_name);
-                    $phone = self::pickPhone($contact->phoneNumbers->map(fn ($p) => [
+                    $phones = $contact->phoneNumbers->map(fn ($p) => [
                         'type'          => (string) ($p->phoneType?->code ?? ''),
                         'is_primary'    => (bool) $p->is_primary,
                         'national'      => (string) ($p->national ?? ''),
                         'international' => (string) ($p->international ?? ''),
                         'country_code'  => (string) ($p->country_code ?? ''),
                         'raw'           => (string) ($p->raw_input ?? ''),
-                    ])->all());
+                        'notes'         => (string) ($p->notes ?? ''),
+                    ])->all();
+                    $phone = self::pickPhone($phones);
                     if ($name !== '' && $phone !== null) {
-                        $contacts[] = ['name' => mb_substr($name, 0, 80), 'phone' => $phone];
+                        $contacts[] = [
+                            'name'          => mb_substr($name, 0, 80),
+                            'phone'         => $phone,
+                            'aliases'       => self::nicknames((string) ($contact->nickname ?? '')),
+                            'whatsapp_only' => self::whatsappOnly($phones),
+                        ];
                     }
                 }
 
@@ -116,6 +123,27 @@ final class CrmDriverSource
         $number = trim($number);
 
         return $number !== '' ? mb_substr($number, 0, 40) : null;
+    }
+
+    /** Spitzname(n) aus dem CRM, mehrere durch Komma/Semikolon/Schrägstrich getrennt ("Micha, Michi"). */
+    public static function nicknames(string $nickname): array
+    {
+        $parts = preg_split('~\s*[,;/]\s*~u', trim($nickname)) ?: [];
+
+        return array_values(array_filter(array_map(fn ($p) => mb_substr(trim($p), 0, 80), $parts), fn ($p) => $p !== ''));
+    }
+
+    /** "Nur über WhatsApp" steht als Vermerk an der Nummer (Notiz enthält "nur" und "WhatsApp"). */
+    public static function whatsappOnly(array $phones): bool
+    {
+        foreach ($phones as $p) {
+            $n = mb_strtolower((string) ($p['notes'] ?? ''));
+            if (str_contains($n, 'whatsapp') && str_contains($n, 'nur')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return list<int> Team der App und dessen Root-Team (CRM-Listen liegen meist im Root). */

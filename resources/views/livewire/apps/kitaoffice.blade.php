@@ -338,7 +338,7 @@
                             <div>
                                 <label class="block text-sm font-medium text-[var(--ui-secondary)] mb-1">„Nur über WhatsApp“</label>
                                 <input type="text" :value="csv('whatsapp_only')" x-on:change="setCsv('whatsapp_only', $event.target.value); send()"
-                                       placeholder="Hicham, Salim" class="w-full px-3 py-2 rounded-lg border border-[var(--ui-border)] text-sm">
+                                       placeholder="z. B. Vorname, Vorname Nachname" class="w-full px-3 py-2 rounded-lg border border-[var(--ui-border)] text-sm">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-[var(--ui-secondary)] mb-1">Dienstleister-Präfixe entfernen</label>

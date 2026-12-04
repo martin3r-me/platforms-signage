@@ -204,7 +204,7 @@ class KitaOfficeBoardService
         ];
     }
 
-    /** Anzeigename ohne Träger-Präfix ("DRK Kita Lebensbaum …" → "Lebensbaum …"). */
+    /** Anzeigename ohne Träger-Präfix ("DRK Kita Sonnenschein …" → "Sonnenschein …"). */
     private static function shortName(string $name, array $prefixes): string
     {
         foreach ($prefixes as $prefix) {

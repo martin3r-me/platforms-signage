@@ -88,14 +88,14 @@ class KitaOfficeBoxRulesTest extends TestCase
             'door_warning_until'  => '25:99',
             'boxes_per_page'      => 99,
             'meinconnect_connection_id' => 'abc',
-            'whatsapp_only'       => 'Hicham, Salim,,',
+            'whatsapp_only'       => 'Karim, Rafa,,',
             'drivers'             => [['name' => 'Ali', 'phone' => ''], ['name' => 'Bea', 'phone' => '0171']],
         ]);
 
         $this->assertSame('11:00', $cfg['door_warning_until']);
         $this->assertSame(8, $cfg['boxes_per_page']);
         $this->assertNull($cfg['meinconnect_connection_id']);
-        $this->assertSame(['Hicham', 'Salim'], $cfg['whatsapp_only']);
+        $this->assertSame(['Karim', 'Rafa'], $cfg['whatsapp_only']);
         $this->assertSame([['name' => 'Bea', 'phone' => '0171']], $cfg['drivers']);
         $this->assertSame('light', $cfg['theme']);
         $this->assertSame('dark', KitaOfficeConfig::sanitize(['theme' => 'dark'])['theme']);
