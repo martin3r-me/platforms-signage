@@ -323,6 +323,13 @@
                         <div>
                             <div class="text-sm font-medium text-[var(--ui-secondary)] mb-1">Namens-Zuordnungen</div>
                             <div class="text-xs text-[var(--ui-muted)] mb-2">Abweichende Schreibweisen im Tourenplan auf einen Namen abbilden (Groß-/Kleinschreibung, Punkte und Leerzeichen egal).</div>
+                            <div class="text-xs text-[var(--ui-muted)] mb-2">
+                                Immer aktiv:
+                                @foreach(\Platform\Signage\Support\KitaOffice\KitaOfficeConfig::STANDARD_ALIASES as $a)
+                                    <span class="whitespace-nowrap">{{ $a['from'] }} → {{ $a['to'] }}</span>@if(!$loop->last), @endif
+                                @endforeach
+                                – eigene Einträge mit gleichem Namen haben Vorrang.
+                            </div>
                             <template x-for="(row, i) in cfg.driver_aliases" :key="'a'+i">
                                 <div class="flex gap-2 mb-2 items-center">
                                     <input type="text" x-model="row.from" placeholder="im Plan" class="flex-1 px-3 py-1.5 rounded-lg border border-[var(--ui-border)] text-sm">

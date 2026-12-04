@@ -16,6 +16,19 @@ final class KitaOfficeConfig
     public const MAX_LIST = 100;
     public const THEMES = ['dark', 'light', 'auto'];
     public const TOUR_SOURCES = ['sharepoint', 'dedefleet'];
+
+    /**
+     * Schreibweisen im Tourenplan → Name in der Telefonliste/im CRM. Immer aktiv (auch in schon
+     * gespeicherten Apps); Einträge im Editor mit gleichem "Von" haben Vorrang.
+     */
+    public const STANDARD_ALIASES = [
+        ['from' => 'Mimi', 'to' => 'Hicham'],
+        ['from' => 'Serdat', 'to' => 'Sedat'],
+        ['from' => 'Thomas G', 'to' => 'Thomas Giesecke'],
+        ['from' => 'T. Giesecke', 'to' => 'Thomas Giesecke'],
+        ['from' => 'Micha', 'to' => 'Michael Dorffmann'],
+        ['from' => 'Daniel', 'to' => 'Daniel Zavoianu'],
+    ];
     public const DEFAULT_TOUR_PATTERN = 'Tourenplan_{MM}_{JJJJ}_Kita.xlsx';
 
     public static function defaults(): array
@@ -49,12 +62,7 @@ final class KitaOfficeConfig
             'door_warning_until'      => '11:00',
             'hide_pickups'            => true,
             'strip_prefixes'          => ['Onway'],
-            'driver_aliases'          => [
-                ['from' => 'Mimi', 'to' => 'Hicham'],
-                ['from' => 'Serdat', 'to' => 'Sedat'],
-                ['from' => 'Thomas G', 'to' => 'Thomas Giesecke'],
-                ['from' => 'T. Giesecke', 'to' => 'Thomas Giesecke'],
-            ],
+            'driver_aliases'          => [],   // zusätzlich zu STANDARD_ALIASES
             'whatsapp_only'           => ['Hicham', 'Salim'],
             'drivers'                 => [],   // [{name, phone}] – manuelle Ergänzung zur CRM-Fahrerliste
             'facility_phones'         => [
