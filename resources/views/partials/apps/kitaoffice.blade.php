@@ -358,7 +358,7 @@
             const body = $('[data-tours]'), live = $('[data-tour-live]');
             const t = data && data.tours;
             if (!t || !t.available) {
-                body.innerHTML = '<div class="ko-msg">Keine DedeFleet-Verbindung ausgewählt.</div>';
+                body.innerHTML = '<div class="ko-msg">' + esc((t && t.error) || 'Keine Tourenquelle ausgewählt.') + '</div>';
                 live.textContent = 'nicht verbunden'; live.className = 'ko-live bad';
                 return;
             }
@@ -451,7 +451,8 @@
                 if (cfg.preview_config) {
                     const pick = {};
                     ['meinconnect_connection_id', 'dedefleet_connection_id', 'm365_connection_id', 'calendar_group_id', 'calendar_days',
-                     'menu_folder_url', 'menu_folder_item', 'menu_file_pattern', 'crm_contact_list_id', 'boxes_per_page', 'offline_minutes', 'door_warning_minutes',
+                     'menu_folder_url', 'menu_folder_item', 'menu_file_pattern', 'crm_contact_list_id',
+                     'tour_source', 'tour_folder_item', 'tour_file_pattern', 'boxes_per_page', 'offline_minutes', 'door_warning_minutes',
                      'door_warning_until', 'hide_pickups', 'strip_prefixes', 'driver_aliases', 'whatsapp_only', 'drivers', 'facility_phones', 'box_strip_prefixes']
                         .forEach(function (k) { pick[k] = cfg[k]; });
                     url += (url.indexOf('?') >= 0 ? '&' : '?') + 'cfg=' + encodeURIComponent(JSON.stringify(pick));

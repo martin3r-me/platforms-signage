@@ -222,103 +222,56 @@
                             </div>
                         </div>
 
-                        @foreach([
-                            'menu'  => ['field' => 'menu_folder_item', 'url' => 'menu_folder_url', 'label' => 'Speiseplan: Word-/PDF-Datei oder Ordner „Speisepläne“', 'icon' => 'heroicon-o-document-text', 'button' => 'In SharePoint auswählen'],
-                        ] as $target => $src)
-                            <div>
-                                <label class="block text-sm font-medium text-[var(--ui-secondary)] mb-1">{{ $src['label'] }}</label>
-                                @if(!empty($config[$src['field']]))
-                                    <div class="flex items-center gap-2 px-3 py-2 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-muted-5)] text-sm">
-                                        @svg(($config[$src['field']]['kind'] ?? 'file') === 'folder' ? 'heroicon-o-folder' : $src['icon'], 'w-4 h-4 shrink-0 text-[var(--ui-muted)]')
-                                        <span class="flex-1 truncate" title="{{ $config[$src['field']]['label'] }}">{{ $config[$src['field']]['label'] ?: 'Ausgewählt' }}</span>
-                                        <button type="button" wire:click="openPicker('{{ $target }}')" class="text-xs text-[var(--ui-primary)] hover:underline">Ändern</button>
-                                        <button type="button" wire:click="probeSource('{{ $target }}')" class="text-xs text-[var(--ui-primary)] hover:underline">Prüfen</button>
-                                        <button type="button" wire:click="clearSource('{{ $target }}')" class="text-[var(--ui-muted)] hover:text-red-600" title="Auswahl entfernen">@svg('heroicon-o-x-mark', 'w-4 h-4')</button>
-                                    </div>
-                                @else
-                                    <x-ui-button type="button" variant="secondary" size="sm" wire:click="openPicker('{{ $target }}')">{{ $src['button'] }}</x-ui-button>
-                                @endif
-                                <div wire:loading wire:target="probeSource('{{ $target }}')" class="text-xs text-[var(--ui-muted)] mt-1">Wird geprüft …</div>
-                                @if($probe[$target])
-                                    <div wire:loading.remove wire:target="probeSource('{{ $target }}')" class="text-xs mt-1 {{ str_ends_with($probe[$target], '✓') ? 'text-green-700' : 'text-amber-700' }}">{{ $probe[$target] }}</div>
-                                @endif
-
-                                @if($picker['target'] === $target)
-                                    <div class="mt-2 rounded-lg border border-[var(--ui-border)] bg-white">
-                                        <div class="flex items-center gap-1 flex-wrap px-3 py-2 border-b border-[var(--ui-border)] text-xs">
-                                            @foreach($picker['trail'] as $level => $crumb)
-                                                @if($level > 0)
-                                                    <span class="text-[var(--ui-muted)]">›</span>
-                                                @endif
-                                                @if($level < count($picker['trail']) - 1)
-                                                    <button type="button" wire:click="pickerBack({{ $level }})" class="text-[var(--ui-primary)] hover:underline">{{ $crumb['label'] }}</button>
-                                                @else
-                                                    <span class="font-medium">{{ $crumb['label'] }}</span>
-                                                @endif
-                                            @endforeach
-                                            <button type="button" wire:click="closePicker" class="ml-auto text-[var(--ui-muted)] hover:text-[var(--ui-secondary)]" title="Schließen">@svg('heroicon-o-x-mark', 'w-4 h-4')</button>
-                                        </div>
-                                        <div class="max-h-64 overflow-y-auto divide-y divide-[var(--ui-border)]/50">
-                                            <div wire:loading.flex wire:target="openPicker, pickerOpen, pickerBack" class="px-3 py-2 text-sm text-[var(--ui-muted)]">Wird geladen …</div>
-                                            <div wire:loading.remove wire:target="openPicker, pickerOpen, pickerBack">
-                                                @if($picker['error'])
-                                                    <div class="px-3 py-2 text-sm text-red-600">{{ $picker['error'] }}</div>
-                                                @endif
-                                                @forelse($picker['entries'] as $i => $entry)
-                                                    <button type="button" wire:click="pickerOpen({{ $i }})"
-                                                            class="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[var(--ui-muted-5)]">
-                                                        @svg(match($entry['type']) { 'group' => 'heroicon-o-user-group', 'site' => 'heroicon-o-globe-alt', 'drive' => 'heroicon-o-building-library', 'file' => 'heroicon-o-table-cells', default => 'heroicon-o-folder' }, 'w-4 h-4 shrink-0 text-[var(--ui-muted)]')
-                                                        <span class="flex-1 truncate">{{ $entry['name'] }}</span>
-                                                        @if($entry['type'] !== 'file')
-                                                            @svg('heroicon-o-chevron-right', 'w-4 h-4 text-[var(--ui-muted)]')
-                                                        @endif
-                                                    </button>
-                                                @empty
-                                                    @unless($picker['error'])
-                                                        <div class="px-3 py-2 text-sm text-[var(--ui-muted)]">Keine Unterordner, Word- oder PDF-Dateien.</div>
-                                                    @endunless
-                                                @endforelse
-                                            </div>
-                                        </div>
-                                        @php($here = end($picker['trail'])['at'] ?? [])
-                                        @if($target === 'menu' && ($here['type'] ?? '') === 'folder')
-                                            <div class="px-3 py-2 border-t border-[var(--ui-border)] flex items-center gap-3">
-                                                <span class="flex-1 text-xs text-[var(--ui-muted)]">Word- oder PDF-Datei anklicken – oder den Ordner wählen, wenn jeden Monat eine neue Datei hineinkommt.</span>
-                                                <x-ui-button type="button" variant="secondary" size="sm" wire:click="pickerChooseFolder">Diesen Ordner wählen</x-ui-button>
-                                            </div>
-                                        @endif
-                                    </div>
-                                @endif
-
-                                @php($menuItem = $config['menu_folder_item'] ?? null)
-                                @if($target === 'menu' && (($menuItem['kind'] ?? null) === 'folder' || (!$menuItem && ($config['menu_folder_url'] ?? '') !== '')))
-                                    <div class="text-xs text-[var(--ui-muted)] mt-2">Ordner gewählt – die Datei des Monats wird automatisch gefunden (Word/PDF mit Monatsname und Jahr im Namen, z. B. „Speiseplan November 2026.pdf“, auch in Jahr-/Monatsordnern). Optional zuerst nach diesem Muster:</div>
-                                    <input type="text" x-model="cfg.menu_file_pattern" class="mt-1 w-full px-3 py-1.5 rounded-lg border border-[var(--ui-border)] text-xs font-mono">
-                                    <div class="text-xs text-[var(--ui-muted)] mt-1">Platzhalter: {JJJJ} Jahr, {MM} Monat zweistellig, {Monat} Monatsname. Endung .docx oder .pdf, z. B. „Speiseplan {Monat} {JJJJ}.pdf“.</div>
-                                @else
-                                    <div class="text-xs text-[var(--ui-muted)] mt-2">Die Tagesmenüs werden aus der Word- oder PDF-Datei gelesen (Wochentabelle wie in der Vorlage). Kommt jeden Monat eine neue Datei, besser den Ordner wählen.</div>
-                                @endif
-
-                                @if(empty($config[$src['field']]))
-                                    <details class="mt-1" @if(($config[$src['url']] ?? '') !== '') open @endif>
-                                        <summary class="text-xs text-[var(--ui-muted)] cursor-pointer">Alternativ: SharePoint-Link einfügen</summary>
-                                        <input type="url" x-model="cfg.{{ $src['url'] }}" placeholder="https://….sharepoint.com/…" class="mt-1 w-full px-3 py-1.5 rounded-lg border border-[var(--ui-border)] text-xs">
-                                        <div class="text-xs text-[var(--ui-muted)] mt-1">In SharePoint „Teilen → Link kopieren“. Eine Auswahl oben hat Vorrang.</div>
-                                    </details>
-                                @endif
-                            </div>
-                        @endforeach
+                        @include('signage::livewire.apps.partials.kitaoffice-source', ['target' => 'menu', 'src' => [
+                            'field'        => 'menu_folder_item',
+                            'url'          => 'menu_folder_url',
+                            'pattern'      => 'menu_file_pattern',
+                            'label'        => 'Speiseplan: Word-/PDF-Datei oder Ordner „Speisepläne“',
+                            'icon'         => 'heroicon-o-document-text',
+                            'button'       => 'In SharePoint auswählen',
+                            'empty'        => 'Keine Unterordner, Word- oder PDF-Dateien.',
+                            'choose_hint'  => 'Word- oder PDF-Datei anklicken – oder den Ordner wählen, wenn jeden Monat eine neue Datei hineinkommt.',
+                            'folder_hint'  => 'Ordner gewählt – die Datei des Monats wird automatisch gefunden (Word/PDF mit Monatsname und Jahr im Namen, z. B. „Speiseplan November 2026.pdf“, auch in Jahr-/Monatsordnern). Optional zuerst nach diesem Muster:',
+                            'file_hint'    => 'Die Tagesmenüs werden aus der Word- oder PDF-Datei gelesen (Wochentabelle wie in der Vorlage). Kommt jeden Monat eine neue Datei, besser den Ordner wählen.',
+                            'pattern_hint' => 'Endung .docx oder .pdf, z. B. „Speiseplan {Monat} {JJJJ}.pdf“.',
+                        ]])
                     </div>
                 </x-signage-panel>
 
-                <x-signage-panel icon="truck" title="Touren" subtitle="Heutige Touren aus DedeFleet mit Fahrer-Telefon">
+                <x-signage-panel icon="truck" title="Touren" subtitle="Heutige Touren mit Fahrer-Telefon – aus dem Tourenplan (Excel) oder DedeFleet">
                     <div class="space-y-4 p-4">
-                        @unless($dedefleetPresent)
-                            <div class="p-3 rounded bg-amber-50 border border-amber-200 text-amber-800 text-sm">
-                                Die DedeFleet-Integration ist hier nicht aktiv – der Bereich bleibt leer.
-                            </div>
-                        @endunless
                         <div>
+                            <label class="block text-sm font-medium text-[var(--ui-secondary)] mb-1">Quelle der Touren</label>
+                            <select x-model="cfg.tour_source" x-on:change="send()"
+                                    class="w-full px-3 py-2 rounded-lg border border-[var(--ui-border)] bg-white text-sm">
+                                <option value="sharepoint">Tourenplan (Excel) aus SharePoint</option>
+                                <option value="dedefleet">DedeFleet</option>
+                            </select>
+                        </div>
+
+                        <div x-show="cfg.tour_source === 'sharepoint'" class="space-y-1">
+                            @include('signage::livewire.apps.partials.kitaoffice-source', ['target' => 'tours', 'src' => [
+                                'field'        => 'tour_folder_item',
+                                'url'          => null,
+                                'pattern'      => 'tour_file_pattern',
+                                'label'        => 'Tourenplan: Excel-Datei oder Ordner „Kita_Tourenplan“',
+                                'icon'         => 'heroicon-o-table-cells',
+                                'button'       => 'In SharePoint auswählen',
+                                'empty'        => 'Keine Unterordner oder Excel-Dateien.',
+                                'choose_hint'  => 'Excel-Datei anklicken – oder den Ordner wählen, wenn jeden Monat eine neue Datei hineinkommt.',
+                                'folder_hint'  => 'Ordner gewählt – die Monatsdatei wird automatisch gefunden (z. B. „Tourenplan_12_2026_Kita.xlsx“ oder „… Dezember 2026.xlsx“). Optional zuerst nach diesem Muster:',
+                                'file_hint'    => 'Gelesen wird das Blatt des heutigen Tages („01“ … „31“). Kommt jeden Monat eine neue Datei, besser den Ordner wählen.',
+                                'pattern_hint' => 'Endung .xlsx, z. B. „Tourenplan_{MM}_{JJJJ}_Kita.xlsx“.',
+                            ]])
+                            <div class="text-xs text-[var(--ui-muted)]">Nutzt die Microsoft-365-Verbindung aus dem Bereich „Microsoft 365“.</div>
+                        </div>
+
+                        <div x-show="cfg.tour_source === 'dedefleet'">
+                            @unless($dedefleetPresent)
+                                <div class="p-3 mb-2 rounded bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+                                    Die DedeFleet-Integration ist hier nicht aktiv – der Bereich bleibt leer.
+                                </div>
+                            @endunless
                             <label class="block text-sm font-medium text-[var(--ui-secondary)] mb-1">DedeFleet-Verbindung</label>
                             <select x-model="cfg.dedefleet_connection_id" x-on:change="send()"
                                     class="w-full px-3 py-2 rounded-lg border border-[var(--ui-border)] bg-white text-sm">

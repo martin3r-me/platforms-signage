@@ -176,6 +176,25 @@ class KitaOfficeM365PickerTest extends TestCase
         $this->assertNotContains('/drives/b!d1/items/misc/children', $this->graph->calls);
     }
 
+    public function test_tour_plan_month_file_is_found_in_folder(): void
+    {
+        $now = new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin'));
+        $this->graph->responses['/drives/b!d1/items/t1'] = ['id' => 't1', 'folder' => []];
+        $this->graph->responses['/drives/b!d1/items/t1/children'] = ['value' => [
+            ['id' => 'prev', 'name' => 'Tourenplan_' . $now->modify('first day of last month')->format('m_Y') . '_Kita.xlsx', 'file' => []],
+            ['id' => 'cur', 'name' => 'Tourenplan_' . $now->format('m_Y') . '_Kita.xlsx', 'file' => []],
+            ['id' => 'menu', 'name' => 'Speiseplan ' . \Platform\Signage\Support\KitaOffice\OfficeFiles::monthName($now) . ' ' . $now->format('Y') . '.pdf', 'file' => []],
+        ]];
+        $this->graph->responses['/drives/b!d1/items/cur'] = ['id' => 'cur', 'name' => 'x.xlsx', 'file' => [], '@microsoft.graph.downloadUrl' => 'https://evil.example.com/x'];
+        $this->graph->fallback = fn (string $path) => str_contains($path, ':/') ? throw new NotFound() : null;
+
+        $result = M365Source::probeTours($this->user(), 5, ['drive_id' => 'b!d1', 'item_id' => 't1', 'label' => '', 'kind' => 'folder'], 'Plan.xlsx');
+
+        $this->assertSame('Datei ist nicht herunterladbar.', $result);
+        $this->assertContains('/drives/b!d1/items/cur', $this->graph->calls);
+        $this->assertNotContains('/drives/b!d1/items/menu', $this->graph->calls);
+    }
+
     public function test_probe_reports_missing_month_file_only_for_folders(): void
     {
         $this->graph->responses['/drives/b!d1/items/f2'] = ['id' => 'f2', 'folder' => []];

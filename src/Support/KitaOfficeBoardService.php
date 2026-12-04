@@ -67,7 +67,7 @@ class KitaOfficeBoardService
         return [
             'generated_at'    => gmdate(DATE_ATOM, $now),
             'boxes'           => self::boxes($user, $config, $now),
-            'tours'           => self::tours($user, $config, $phones),
+            'tours'           => self::tours($user, $config, $phones, $m365User),
             'menus'           => self::menus($m365User, $config),
             'calendar'        => self::calendar($m365User, $config),
             'facility_phones' => $config['facility_phones'] ?? [],
@@ -228,23 +228,51 @@ class KitaOfficeBoardService
     }
 
     // ---------------------------------------------------------------------
-    // Touren (DedeFleet)
+    // Touren (Excel-Tourenplan aus SharePoint oder DedeFleet)
     // ---------------------------------------------------------------------
 
-    private static function tours(?User $user, array $config, array $phones): array
+    /** Touren der gewählten Quelle in der Form von FleetBoardService::board() – oder Fehler. */
+    private static function tourBoard(?User $user, array $config, ?User $m365User): array
     {
-        $connectionId = $config['dedefleet_connection_id'] ?? null;
-        if (!$connectionId) {
-            return ['available' => false, 'tours' => []];
+        if (($config['tour_source'] ?? 'dedefleet') === 'sharepoint') {
+            $source = $config['tour_folder_item'] ?? null;
+            if (!$source) {
+                return ['available' => false, 'error' => 'Kein Tourenplan ausgewählt.', 'tours' => []];
+            }
+            if ($missing = self::m365Missing($m365User, $config)) {
+                return ['available' => false, 'error' => $missing, 'tours' => []];
+            }
+
+            $plan = M365Source::tours($m365User, (int) $config['m365_connection_id'], $source, $config['tour_file_pattern']);
+            if (empty($plan['ok']) && empty($plan['stale'])) {
+                return ['available' => true, 'error' => $plan['error'] ?: 'Tourenplan aktuell nicht lesbar.', 'tours' => []];
+            }
+
+            return ['available' => true, 'date' => $plan['date'] ?? null, 'tours' => $plan['tours'] ?? [],
+                'source' => ['kind' => 'sharepoint', 'file' => $plan['file'] ?? null, 'stale' => (bool) ($plan['stale'] ?? false)]];
         }
 
+        $connectionId = $config['dedefleet_connection_id'] ?? null;
+        if (!$connectionId) {
+            return ['available' => false, 'error' => 'Keine DedeFleet-Verbindung ausgewählt.', 'tours' => []];
+        }
         $board = FleetBoardService::board($user, (int) $connectionId, ['show_progress' => false]);
         if (empty($board['available']) || !empty($board['error'])) {
             return [
                 'available' => (bool) ($board['available'] ?? false),
-                'error'     => !empty($board['error']) ? 'Tourenplan aktuell nicht erreichbar.' : null,
+                'error'     => !empty($board['error']) ? 'Tourenplan aktuell nicht erreichbar.' : 'DedeFleet nicht erreichbar.',
                 'tours'     => [],
             ];
+        }
+
+        return $board + ['source' => ['kind' => 'dedefleet']];
+    }
+
+    private static function tours(?User $user, array $config, array $phones, ?User $m365User): array
+    {
+        $board = self::tourBoard($user, $config, $m365User);
+        if (empty($board['available']) || !empty($board['error'])) {
+            return ['available' => (bool) ($board['available'] ?? false), 'error' => $board['error'] ?? null, 'tours' => []];
         }
 
         $directory = DriverDirectory::fromConfig($config, $phones['contacts']);
@@ -277,7 +305,7 @@ class KitaOfficeBoardService
             ];
         }
 
-        return ['available' => true, 'date' => $board['date'], 'tours' => $out, 'phone_source' => $phones['source']];
+        return ['available' => true, 'date' => $board['date'] ?? null, 'tours' => $out, 'phone_source' => $phones['source'], 'tour_source' => $board['source'] ?? null];
     }
 
     /** Fehlermeldung ohne Interna (kein Link, keine Klassen). */

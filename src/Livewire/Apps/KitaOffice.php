@@ -40,15 +40,18 @@ class KitaOffice extends Component
     #[Locked]
     public ?string $m365GroupsError = null;
 
-    /** SharePoint-Auswahl: target (menu), Pfad (trail) und Einträge der aktuellen Ebene. */
+    /** SharePoint-Auswahl: target (menu|tours), Pfad (trail) und Einträge der aktuellen Ebene. */
     #[Locked]
     public array $picker = ['target' => null, 'trail' => [], 'entries' => [], 'error' => null];
 
-    /** Ergebnis der Sofort-Prüfung je Quelle (menu). */
+    /** Ergebnis der Sofort-Prüfung je Quelle (menu|tours). */
     #[Locked]
-    public array $probe = ['menu' => null];
+    public array $probe = ['menu' => null, 'tours' => null];
 
-    private const PICK_FIELDS = ['menu' => 'menu_folder_item'];
+    private const PICK_FIELDS = ['menu' => 'menu_folder_item', 'tours' => 'tour_folder_item'];
+
+    /** Dateiendungen im SharePoint-Browser je Ziel. */
+    private const PICK_EXT = ['menu' => ['.docx', '.pdf'], 'tours' => ['.xlsx']];
 
     public function mount(?SignageMedia $media = null): void
     {
@@ -86,7 +89,7 @@ class KitaOffice extends Component
         }
 
         $previous = $media ? KitaOfficeConfig::sanitize($media->config ?? []) : [];
-        $fields = ['m365_connection_id', 'calendar_group_id', 'menu_folder_url', 'menu_folder_item', 'menu_file_pattern'];
+        $fields = ['m365_connection_id', 'calendar_group_id', 'menu_folder_url', 'menu_folder_item', 'menu_file_pattern', 'tour_source', 'tour_folder_item', 'tour_file_pattern'];
         $unchanged = $previous !== [] && array_intersect_key($previous, array_flip($fields)) == array_intersect_key($config, array_flip($fields));
         $previousUser = (int) (($media->config ?? [])['m365_user_id'] ?? 0);
 
@@ -126,7 +129,7 @@ class KitaOffice extends Component
     {
         $this->m365Groups = [];
         $this->m365GroupsError = null;
-        $this->probe = ['menu' => null];
+        $this->probe = ['menu' => null, 'tours' => null];
 
         if (!$ctx = $this->m365Context()) {
             $this->m365GroupsError = ($this->config['m365_connection_id'] ?? null) ? $this->m365ContextError() : null;
@@ -189,7 +192,7 @@ class KitaOffice extends Component
     public function pickerChooseFolder(): void
     {
         $at = end($this->picker['trail'])['at'] ?? [];
-        if ($this->picker['target'] !== 'menu' || ($at['type'] ?? '') !== 'folder') {
+        if (!isset(self::PICK_FIELDS[$this->picker['target'] ?? '']) || ($at['type'] ?? '') !== 'folder') {
             return;
         }
         $this->choose($at['drive_id'], $at['item_id'], null);
@@ -204,13 +207,15 @@ class KitaOffice extends Component
         $this->dispatch('kitaoffice-config-updated');
     }
 
-    /** Sofort-Prüfung: Speiseplan mit Menüs für heute auffindbar? */
+    /** Sofort-Prüfung: Speiseplan mit Menüs bzw. Tourenplan mit Blatt für heute auffindbar? */
     public function probeSource(string $target): void
     {
         abort_unless(isset(self::PICK_FIELDS[$target]), 404);
 
         $config = KitaOfficeConfig::sanitize($this->config);
-        $source = KitaOfficeConfig::source($config, 'menu_folder_item', 'menu_folder_url');
+        $source = $target === 'menu'
+            ? KitaOfficeConfig::source($config, 'menu_folder_item', 'menu_folder_url')
+            : ($config['tour_folder_item'] ?? null);
 
         if ($source === null) {
             $this->probe[$target] = null;
@@ -223,7 +228,9 @@ class KitaOffice extends Component
             return;
         }
 
-        $this->probe[$target] = M365Source::probeMenu($ctx[0], $ctx[1], $source, $config['menu_file_pattern']);
+        $this->probe[$target] = $target === 'menu'
+            ? M365Source::probeMenu($ctx[0], $ctx[1], $source, $config['menu_file_pattern'])
+            : M365Source::probeTours($ctx[0], $ctx[1], $source, $config['tour_file_pattern']);
     }
 
     private function choose(string $driveId, string $itemId, ?string $fileName): void
@@ -265,7 +272,7 @@ class KitaOffice extends Component
 
         $at = end($this->picker['trail'])['at'] ?? [];
         try {
-            $this->picker['entries'] = M365Source::browse($ctx[0], $ctx[1], $at, ['.docx', '.pdf']);
+            $this->picker['entries'] = M365Source::browse($ctx[0], $ctx[1], $at, self::PICK_EXT[$this->picker['target']] ?? []);
         } catch (\Throwable $e) {
             $this->picker['error'] = M365Source::editorError($e);
         }

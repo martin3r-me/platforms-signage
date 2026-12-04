@@ -143,6 +143,26 @@ final class M365Source
         });
     }
 
+    /**
+     * Touren des Tages aus dem Excel-Tourenplan (Datei oder Ordner mit Monatsdateien).
+     * Ergebnis-Form wie FleetBoardService::board(): date + tours.
+     */
+    public static function tours(User $user, int $connectionId, array|string $source, string $pattern): array
+    {
+        $day = CarbonImmutable::now('Europe/Berlin')->startOfDay();
+        $path = OfficeFiles::menuPath($pattern, $day->toDateTimeImmutable());
+
+        return self::cached($user, $connectionId, 'tours', [self::sourceKey($source), $path, $day->toDateString()], function () use ($user, $connectionId, $source, $path, $day) {
+            $file = self::download($user, $connectionId, $source, $path, $day->toDateTimeImmutable(), TourPlanXlsx::isMonthFile(...));
+            $plan = TourPlanXlsx::fromXlsx($file['bytes'], $day->toDateTimeImmutable());
+            if ($plan === null) {
+                throw new RuntimeException('Im Tourenplan fehlt das Blatt für heute (' . $day->format('d') . ').');
+            }
+
+            return $plan + ['file' => $file['name'], 'modified_at' => $file['modified_at']];
+        });
+    }
+
     // ------------------------------------------------------------------
 
     /**
@@ -183,7 +203,7 @@ final class M365Source
      * Element hinter einer Quelle: ausgewählte Datei/Ordner (drive_id + item_id) oder
      * SharePoint-/OneDrive-Link; optional ein Pfad relativ zum Ordner.
      */
-    private static function item(object $api, User $user, array|string $source, ?string $relPath, ?\DateTimeImmutable $day = null): array
+    private static function item(object $api, User $user, array|string $source, ?string $relPath, ?\DateTimeImmutable $day = null, ?callable $isMonthFile = null): array
     {
         if (is_array($source)) {
             $driveId = (string) $source['drive_id'];
@@ -207,7 +227,9 @@ final class M365Source
             return $api->get($user, '/drives/' . $api::segment($driveId) . '/items/' . $api::segment((string) $item['id']) . ':/' . implode('/', $segments) . ':');
         } catch (\Throwable $e) {
             // Muster passt nicht: im Ordner (und je einer Ebene Jahr-/Monatsordner) nach der Monatsdatei suchen.
-            $found = $day && (int) $e->getCode() === 404 ? self::monthFile($api, $user, $driveId, (string) $item['id'], $day) : null;
+            $found = $day && (int) $e->getCode() === 404
+                ? self::monthFile($api, $user, $driveId, (string) $item['id'], $day, $isMonthFile ?? OfficeFiles::isMonthFile(...))
+                : null;
             if ($found === null) {
                 throw $e;
             }
@@ -220,7 +242,7 @@ final class M365Source
      * Neueste Word-/PDF-Datei mit Monatsname + Jahr im Namen – im Ordner selbst, sonst in
      * Unterordnern, deren Name Jahr oder Monat enthält (max. zwei Ebenen). Liefert die item-ID.
      */
-    private static function monthFile(object $api, User $user, string $driveId, string $folderId, \DateTimeImmutable $day, int $depth = 0): ?string
+    private static function monthFile(object $api, User $user, string $driveId, string $folderId, \DateTimeImmutable $day, callable $isMonthFile, int $depth = 0): ?string
     {
         $res = $api->get($user, '/drives/' . $api::segment($driveId) . '/items/' . $api::segment($folderId) . '/children', [
             '$select' => 'id,name,file,folder,lastModifiedDateTime',
@@ -234,13 +256,13 @@ final class M365Source
             if (empty($c['id'])) {
                 continue;
             }
-            if (isset($c['file']) && OfficeFiles::isMonthFile($name, $day)) {
+            if (isset($c['file']) && $isMonthFile($name, $day)) {
                 if ($best === null || strcmp((string) ($c['lastModifiedDateTime'] ?? ''), (string) ($best['lastModifiedDateTime'] ?? '')) > 0) {
                     $best = $c;
                 }
             } elseif (isset($c['folder'])) {
                 $n = mb_strtolower($name);
-                if (str_contains($n, $day->format('Y')) || str_contains($n, mb_strtolower(OfficeFiles::monthName($day)))) {
+                if (str_contains($n, $day->format('Y')) || str_contains($n, mb_strtolower(OfficeFiles::monthName($day))) || preg_match('~(^|\D)' . $day->format('m') . '(\D|$)~', $n)) {
                     $subfolders[] = (string) $c['id'];
                 }
             }
@@ -252,7 +274,7 @@ final class M365Source
             return null;
         }
         foreach (array_slice($subfolders, 0, 5) as $sub) {
-            if ($id = self::monthFile($api, $user, $driveId, $sub, $day, $depth + 1)) {
+            if ($id = self::monthFile($api, $user, $driveId, $sub, $day, $isMonthFile, $depth + 1)) {
                 return $id;
             }
         }
@@ -265,10 +287,10 @@ final class M365Source
      *
      * @return array{bytes:string, name:string, modified_at:?string}
      */
-    private static function download(User $user, int $connectionId, array|string $source, ?string $relPath, ?\DateTimeImmutable $day = null): array
+    private static function download(User $user, int $connectionId, array|string $source, ?string $relPath, ?\DateTimeImmutable $day = null, ?callable $isMonthFile = null): array
     {
         $api = app(self::API)->forConnection($connectionId);
-        $item = self::item($api, $user, $source, $relPath, $day);
+        $item = self::item($api, $user, $source, $relPath, $day, $isMonthFile);
         if ($relPath === null && isset($item['folder'])) {
             throw new RuntimeException('Ausgewählt ist ein Ordner statt einer Datei.');
         }
@@ -415,6 +437,29 @@ final class M365Source
             // Eigene Meldungen tragen keinen HTTP-Code; 404 kommt nur aus Graph.
             return !$isFile && (int) $e->getCode() === 404
                 ? 'Für diesen Monat keine Datei gefunden (weder „' . $path . '“ noch eine Datei mit „' . OfficeFiles::monthName($day) . ' ' . $day->format('Y') . '“ im Namen).'
+                : self::publicError($e);
+        }
+    }
+
+    /** Sofort-Prüfung im Editor: Tourenplan mit Blatt für heute? */
+    public static function probeTours(User $user, int $connectionId, array|string $source, string $pattern): string
+    {
+        $day = CarbonImmutable::now('Europe/Berlin')->startOfDay()->toDateTimeImmutable();
+        $path = OfficeFiles::menuPath($pattern, $day);
+        try {
+            $file = self::download($user, $connectionId, $source, $path, $day, TourPlanXlsx::isMonthFile(...));
+            $plan = TourPlanXlsx::fromXlsx($file['bytes'], $day);
+            if ($plan === null) {
+                return '„' . $file['name'] . '“ gefunden, aber ohne Blatt für heute (' . $day->format('d') . ').';
+            }
+            $withDriver = count(array_filter($plan['tours'], fn ($t) => $t['driver'] !== ''));
+
+            return 'Heute ' . count($plan['tours']) . ' Touren (' . $withDriver . ' mit Fahrer) in „' . $file['name'] . '“ ✓';
+        } catch (\Throwable $e) {
+            $isFile = is_array($source) && ($source['kind'] ?? '') === 'file';
+
+            return !$isFile && (int) $e->getCode() === 404
+                ? 'Keine Tourenplan-Datei für diesen Monat gefunden (weder „' . $path . '“ noch eine Excel-Datei mit „' . $day->format('m_Y') . '“ oder „' . OfficeFiles::monthName($day) . ' ' . $day->format('Y') . '“ im Namen).'
                 : self::publicError($e);
         }
     }

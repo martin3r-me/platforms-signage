@@ -15,6 +15,8 @@ final class KitaOfficeConfig
 {
     public const MAX_LIST = 100;
     public const THEMES = ['dark', 'light', 'auto'];
+    public const TOUR_SOURCES = ['sharepoint', 'dedefleet'];
+    public const DEFAULT_TOUR_PATTERN = 'Tourenplan_{MM}_{JJJJ}_Kita.xlsx';
 
     public static function defaults(): array
     {
@@ -26,6 +28,9 @@ final class KitaOfficeConfig
             'meinconnect_connection_id' => null,
             'dedefleet_connection_id' => null,
             'crm_contact_list_id'     => null, // CRM-Kontaktliste mit den Fahrern (Telefonnummern)
+            'tour_source'             => 'sharepoint', // sharepoint (Excel-Tourenplan) | dedefleet
+            'tour_folder_item'        => null, // Tourenplan: Excel-Datei oder Ordner mit Monatsdateien
+            'tour_file_pattern'       => self::DEFAULT_TOUR_PATTERN,
             // Microsoft 365 (platform-user-connectors): Connection des speichernden Users
             'm365_connection_id'      => null,
             'calendar_group_id'       => '',   // M365-Gruppe (im Editor ausgewählt)
@@ -82,6 +87,12 @@ final class KitaOfficeConfig
             'meinconnect_connection_id' => $id($cfg['meinconnect_connection_id'] ?? null),
             'dedefleet_connection_id'   => $id($cfg['dedefleet_connection_id'] ?? null),
             'crm_contact_list_id'       => $id($cfg['crm_contact_list_id'] ?? null),
+            // Ohne Angabe: bestehende Apps mit DedeFleet-Verbindung bleiben bei DedeFleet.
+            'tour_source'               => in_array($cfg['tour_source'] ?? null, self::TOUR_SOURCES, true)
+                ? $cfg['tour_source']
+                : (!empty($cfg['dedefleet_connection_id']) ? 'dedefleet' : 'sharepoint'),
+            'tour_folder_item'          => self::driveItem($cfg['tour_folder_item'] ?? null),
+            'tour_file_pattern'         => self::filePattern($cfg['tour_file_pattern'] ?? '', ['xlsx'], self::DEFAULT_TOUR_PATTERN),
             'm365_connection_id'        => $id($cfg['m365_connection_id'] ?? null),
             'calendar_group_id'         => self::guid($cfg['calendar_group_id'] ?? $d['calendar_group_id']),
             'calendar_group_name'       => $str($cfg['calendar_group_name'] ?? '', 200),
@@ -156,6 +167,16 @@ final class KitaOfficeConfig
         }
 
         return ($config[$url] ?? '') !== '' ? $config[$url] : null;
+    }
+
+    /** Dateimuster relativ zum Ordner: keine "..", Endung aus $ext, sonst Standard. */
+    private static function filePattern($v, array $ext, string $default): string
+    {
+        $v = trim((string) (is_scalar($v) ? $v : ''));
+
+        return $v !== '' && mb_strlen($v) <= 200 && !str_contains($v, '..') && preg_match('~\.(' . implode('|', $ext) . ')$~i', $v)
+            ? ltrim($v, '/')
+            : $default;
     }
 
     private static function pattern($v): string
