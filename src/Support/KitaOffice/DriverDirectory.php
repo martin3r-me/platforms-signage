@@ -51,8 +51,7 @@ final class DriverDirectory
     {
         return new self(
             $contacts !== [] ? $contacts : ($cfg['drivers'] ?? []),
-            // Standard zuerst – gleiche "Von"-Einträge aus der App überschreiben ihn.
-            array_merge(KitaOfficeConfig::STANDARD_ALIASES, $cfg['driver_aliases'] ?? []),
+            $cfg['driver_aliases'] ?? [],
             $cfg['whatsapp_only'] ?? [],
             $cfg['strip_prefixes'] ?? [],
         );

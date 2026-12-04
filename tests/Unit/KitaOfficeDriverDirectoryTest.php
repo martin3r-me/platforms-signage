@@ -75,25 +75,4 @@ class KitaOfficeDriverDirectoryTest extends TestCase
         $this->assertFalse($dir->lookup('Yosko')['whatsapp_only']);
         $this->assertSame('', $dir->lookup('')['driver']);
     }
-
-    public function test_standard_aliases_apply_also_to_saved_apps(): void
-    {
-        $contacts = [
-            ['name' => 'Michael Dorffmann', 'phone' => '0170 1'],
-            ['name' => 'Daniel Zavoianu', 'phone' => '0170 2'],
-            ['name' => 'Daniel Schwarze', 'phone' => '0170 3'],
-        ];
-        // Gespeicherte App mit alter Alias-Liste ohne Micha/Daniel
-        $saved = ['driver_aliases' => [['from' => 'Mimi', 'to' => 'Hicham']], 'strip_prefixes' => ['Onway']];
-
-        $dir = \Platform\Signage\Support\KitaOffice\DriverDirectory::fromConfig($saved, $contacts);
-        $this->assertSame('0170 1', $dir->lookup('Micha')['phone']);
-        $this->assertSame('0170 1', $dir->lookup('Micha + Heino')['phone']);
-        $this->assertSame('0170 2', $dir->lookup('Onway / Daniel')['phone']);
-        $this->assertSame('0170 3', $dir->lookup('Daniel Schwarze')['phone'], 'voller Name bleibt eindeutig');
-
-        // Eigener Eintrag mit gleichem "Von" hat Vorrang
-        $own = \Platform\Signage\Support\KitaOffice\DriverDirectory::fromConfig(['driver_aliases' => [['from' => 'Daniel', 'to' => 'Daniel Schwarze']]], $contacts);
-        $this->assertSame('0170 3', $own->lookup('Daniel')['phone']);
-    }
 }
