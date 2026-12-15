@@ -84,11 +84,12 @@
     .ko-tour-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,.85fr); align-items:baseline; gap:1vw; }
     .ko-tour-name { font-size:calc(var(--ks) * 2.2vh); font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .ko-tour-name small { font-size:calc(var(--ks) * 1.2vh); color:var(--ko-muted); margin-left:.4vw; font-weight:400; }
-    .ko-tour-phone { font-size:calc(var(--ks) * 2.2vh); font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap; }
+    .ko-tour-phone { font-size:calc(var(--ks) * 2.2vh); font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    /* "nur WhatsApp": kompakt hinter der Nummer statt breiter Plakette – kollidiert nicht mit dem Fahrer. */
+    .ko-wa { display:inline-flex; align-items:center; gap:.2vw; margin-left:.35vw; color:#1f9d55; font-size:calc(var(--ks) * 1.3vh); font-weight:600; vertical-align:middle; }
+    .ko-wa svg { width:calc(var(--ks) * 2vh); height:calc(var(--ks) * 2vh); flex:none; }
     .ko-tour-phone .ko-note { font-size:calc(var(--ks) * 1.35vh); color:var(--ko-muted); }
     .ko-tour-phone .ko-note.bad { color:var(--ko-warn); }
-    .ko-badge { display:inline-block; margin-left:.5vw; padding:0 .4vw; border-radius:.4vh; font-size:calc(var(--ks) * 1.3vh);
-        background:var(--ko-badge-bg); color:var(--ko-badge-text); vertical-align:middle; }
     .ko-tour-driver { font-size:calc(var(--ks) * 2.2vh); color:var(--ko-accent-text); font-weight:500; padding-left:1vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .ko-tour-cust { font-size:calc(var(--ks) * 1.3vh); color:var(--ko-muted); line-height:1.3; }
 
@@ -319,12 +320,19 @@
         }
 
         // ---------------- Touren ----------------
+        // Grünes Sprechblasen-Symbol mit Telefonhörer + "nur" (= nur über WhatsApp erreichbar).
+        function waBadge() {
+            return '<span class="ko-wa" title="nur über WhatsApp erreichbar">nur' +
+                '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/>' +
+                '<path fill="#fff" d="M9.1 7.3c-.2-.5-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.3 1.4 3.5c.2.2 2.4 3.8 5.9 5.2 2.9 1.1 3.5.9 4.1.9.6-.1 2-.8 2.3-1.6.3-.8.3-1.5.2-1.6-.1-.1-.3-.2-.7-.4l-2.3-1.1c-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.4-.2-1.5-.6-2.8-1.8-1-.9-1.7-2-1.9-2.4-.2-.4 0-.6.2-.7l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.5 0-.6L9.1 7.3z"/></svg></span>';
+        }
+
         function tourHtml(t) {
             let phone;
             if (t.phone) {
-                phone = esc(t.phone) + (t.whatsapp_only ? '<span class="ko-badge">nur über WhatsApp</span>' : '');
+                phone = esc(t.phone) + (t.whatsapp_only ? waBadge() : '');
             } else if (t.whatsapp_only) {
-                phone = '<span class="ko-badge">nur über WhatsApp</span>';
+                phone = waBadge();
             } else {
                 phone = '<span class="ko-note' + (t.phone_status === 'ambiguous' ? ' bad' : '') + '">' + esc(t.phone_note || 'Keine Nummer hinterlegt') + '</span>';
             }
