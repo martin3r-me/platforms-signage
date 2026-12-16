@@ -67,17 +67,17 @@
 
         /* Hinweis unten rechts auf jedem Bildschirm; Farbe passt sich dem Hintergrund an. */
         #credit {
-            position: fixed; right: 1.2vw; bottom: .5vh; z-index: 5; pointer-events: none;
-            display: flex; align-items: center; gap: .35em;
-            font-size: max(11px, 1.35vh); letter-spacing: .02em; white-space: nowrap;
+            position: fixed; right: 1.6vw; bottom: 1.1vh; z-index: 5; pointer-events: none;
+            display: flex; align-items: center; gap: .4em;
+            font-size: 1.05vh; font-weight: 400; letter-spacing: .06em; white-space: nowrap; line-height: 1;
             transition: color .6s ease, opacity .6s ease;
         }
-        #credit svg { width: 1em; height: 1em; flex: none; }
-        #credit b { font-weight: 600; }
-        #credit.on-dark  { color: rgba(255,255,255,.55); text-shadow: 0 0 .4em rgba(0,0,0,.55); }
-        #credit.on-dark b { color: rgba(255,255,255,.75); }
-        #credit.on-light { color: rgba(0,0,0,.38); text-shadow: none; }
-        #credit.on-light b { color: rgba(0,0,0,.55); }
+        #credit svg { width: .85em; height: .85em; flex: none; }
+        #credit b { font-weight: 600; letter-spacing: .08em; }
+        #credit.on-dark  { color: rgba(255,255,255,.45); text-shadow: 0 0 .5em rgba(0,0,0,.5); }
+        #credit.on-dark b { color: rgba(255,255,255,.62); }
+        #credit.on-light { color: rgba(0,0,0,.3); text-shadow: none; }
+        #credit.on-light b { color: rgba(0,0,0,.45); }
         #credit.hidden { opacity: 0; }
     </style>
 </head>
