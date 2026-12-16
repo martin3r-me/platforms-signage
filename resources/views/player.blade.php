@@ -64,10 +64,31 @@
             background: rgba(0,0,0,.85); cursor: pointer; font-size: 3vw; color: #fff;
         }
         #tapStart.hidden { display: none; }
+
+        /* Hinweis unten rechts auf jedem Bildschirm; Farbe passt sich dem Hintergrund an. */
+        #credit {
+            position: fixed; right: 1.2vw; bottom: .5vh; z-index: 5; pointer-events: none;
+            display: flex; align-items: center; gap: .35em;
+            font-size: max(11px, 1.35vh); letter-spacing: .02em; white-space: nowrap;
+            transition: color .6s ease, opacity .6s ease;
+        }
+        #credit svg { width: 1em; height: 1em; flex: none; }
+        #credit b { font-weight: 600; }
+        #credit.on-dark  { color: rgba(255,255,255,.55); text-shadow: 0 0 .4em rgba(0,0,0,.55); }
+        #credit.on-dark b { color: rgba(255,255,255,.75); }
+        #credit.on-light { color: rgba(0,0,0,.38); text-shadow: none; }
+        #credit.on-light b { color: rgba(0,0,0,.55); }
+        #credit.hidden { opacity: 0; }
     </style>
 </head>
 <body>
     <div id="stage"></div>
+
+    <div id="credit" class="on-dark hidden" aria-hidden="true">
+        Erstellt mit
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.9 4.5 6.7 4.5c2.2 0 3.6 1.2 4.3 2.4h2c.7-1.2 2.1-2.4 4.3-2.4 3.8 0 5.8 4.1 4.3 7.4C19.5 16.4 12 21 12 21z"/></svg>
+        von <b>BHG.DIGITAL</b>
+    </div>
 
     {{-- Pairing / Status-Overlay --}}
     <div id="overlay" class="overlay">
@@ -463,7 +484,42 @@
             preloadNext();
             // Musik beim Frame-Wechsel sofort wieder anwerfen (kein Aussetzer nach Website-iframes).
             resumeMusic();
+            // Hinweis-Farbe nach dem Einblenden an den neuen Hintergrund anpassen.
+            setTimeout(updateCreditTone, 800);
         }
+
+        // ---- "Erstellt mit ♥ von BHG.DIGITAL": Farbe aus dem Hintergrund unter dem Hinweis ----
+        const credit = document.getElementById('credit');
+        function parseColor(c) {
+            const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(c || '');
+            return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : null;
+        }
+        function backgroundAt(x, y) {
+            // Erstes Element unter dem Punkt mit deckendem Hintergrund (Bilder/Videos/iframes: dunkel annehmen,
+            // außer der Frame hat eine erkannte Randfarbe).
+            const els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
+            for (const el of els) {
+                if (el === credit || credit.contains(el) || el === document.documentElement || el === document.body) continue;
+                if (el.tagName === 'VIDEO' || el.tagName === 'IFRAME' || el.tagName === 'CANVAS') return null;
+                if (el.tagName === 'IMG') { const f = el.closest('.frame'); return f ? parseColor(getComputedStyle(f).backgroundColor) : null; }
+                const bg = parseColor(getComputedStyle(el).backgroundColor);
+                if (bg && bg.a > 0.5) return bg;
+            }
+            return null;
+        }
+        function updateCreditTone() {
+            const live = stage.querySelector('.frame.visible:last-child') || stage.lastElementChild;
+            if (!live) { credit.classList.add('hidden'); return; }
+            const r = credit.getBoundingClientRect();
+            const bg = backgroundAt(Math.max(0, r.left - 2), Math.min(innerHeight - 1, r.bottom - 2))
+                || backgroundAt(r.left + r.width / 2, r.top + r.height / 2);
+            const lum = bg ? (0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b) / 255 : 0;
+            credit.classList.toggle('on-light', lum > 0.6);
+            credit.classList.toggle('on-dark', lum <= 0.6);
+            credit.classList.remove('hidden');
+        }
+        // Apps wechseln Hell/Dunkel auch während der Anzeige (z. B. "automatisch") – regelmäßig nachziehen.
+        setInterval(updateCreditTone, 30000);
 
         // Prefetch: hält das nächste (und übernächste) Medium im Browser-Cache bereit,
         // damit der Wechsel ohne Ladezeit/Black-Screen erfolgt.
